@@ -1,0 +1,10 @@
+{
+  "name": "edutrack",
+  "private": true,
+  "version": "1.0.0",
+  "description": "EduTrack - college attendance and marks app",
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4",
+    "pg": "^8.13.0"
+  }
+}
