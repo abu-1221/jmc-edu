@@ -1,0 +1,2743 @@
+{
+  "columns": [
+    {
+      "table_name": "announcements",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('announcements_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "announcements",
+      "column_name": "title",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "announcements",
+      "column_name": "body",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "announcements",
+      "column_name": "scope",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'all'::text",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "announcements",
+      "column_name": "department_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "announcements",
+      "column_name": "created_by",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "announcements",
+      "column_name": "created_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": "now()",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "app_settings",
+      "column_name": "key",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "app_settings",
+      "column_name": "value",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "assignment_submissions",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('assignment_submissions_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "assignment_submissions",
+      "column_name": "assignment_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "assignment_submissions",
+      "column_name": "student_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "assignment_submissions",
+      "column_name": "answer",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "assignment_submissions",
+      "column_name": "filename",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "assignment_submissions",
+      "column_name": "mime",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "assignment_submissions",
+      "column_name": "bytes",
+      "udt_name": "bytea",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "assignment_submissions",
+      "column_name": "grade",
+      "udt_name": "numeric",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "assignment_submissions",
+      "column_name": "feedback",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "assignment_submissions",
+      "column_name": "submitted_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": "now()",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "assignment_submissions",
+      "column_name": "graded_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "assignments",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('assignments_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "assignments",
+      "column_name": "subject_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "assignments",
+      "column_name": "title",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "assignments",
+      "column_name": "details",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "''::text",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "assignments",
+      "column_name": "due_date",
+      "udt_name": "date",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "assignments",
+      "column_name": "created_by",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "assignments",
+      "column_name": "created_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": "now()",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "attendance",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('attendance_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "attendance",
+      "column_name": "student_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "attendance",
+      "column_name": "subject_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "attendance",
+      "column_name": "date",
+      "udt_name": "date",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "attendance",
+      "column_name": "hour",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "attendance",
+      "column_name": "status",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 10,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "attendance",
+      "column_name": "marked_by",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "attendance",
+      "column_name": "marked_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": "now()",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "attendance",
+      "column_name": "reason",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "calendar_items",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('calendar_items_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "calendar_items",
+      "column_name": "class_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "calendar_items",
+      "column_name": "date",
+      "udt_name": "date",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "calendar_items",
+      "column_name": "title",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "calendar_items",
+      "column_name": "details",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "''::text",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "classes",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('classes_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "classes",
+      "column_name": "name",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 80,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "classes",
+      "column_name": "semester",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "5",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "classes",
+      "column_name": "department_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "college_attachments",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('college_attachments_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "college_attachments",
+      "column_name": "kind",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "college_attachments",
+      "column_name": "class_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "college_attachments",
+      "column_name": "subject_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "college_attachments",
+      "column_name": "title",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "''::text",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "college_attachments",
+      "column_name": "filename",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "college_attachments",
+      "column_name": "mime",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "college_attachments",
+      "column_name": "bytes",
+      "udt_name": "bytea",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "college_attachments",
+      "column_name": "uploaded_by",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "college_attachments",
+      "column_name": "created_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "date_day_orders",
+      "column_name": "class_id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "date_day_orders",
+      "column_name": "date",
+      "udt_name": "date",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "date_day_orders",
+      "column_name": "day_order",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "departments",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('departments_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "departments",
+      "column_name": "name",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "exam_fees",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('exam_fees_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "exam_fees",
+      "column_name": "student_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "exam_fees",
+      "column_name": "title",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "exam_fees",
+      "column_name": "amount_paise",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "exam_fees",
+      "column_name": "due_date",
+      "udt_name": "date",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "exam_fees",
+      "column_name": "status",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'due'::text",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "exam_fees",
+      "column_name": "updated_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "exams",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('exams_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "exams",
+      "column_name": "class_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "exams",
+      "column_name": "subject_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "exams",
+      "column_name": "title",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 120,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "exams",
+      "column_name": "exam_date",
+      "udt_name": "date",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "exams",
+      "column_name": "start_time",
+      "udt_name": "time",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "exams",
+      "column_name": "duration_minutes",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "exams",
+      "column_name": "max_marks",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "100",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "exams",
+      "column_name": "min_marks",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "35",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "library_books",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('library_books_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "library_books",
+      "column_name": "title",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "library_books",
+      "column_name": "author",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "''::text",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "library_books",
+      "column_name": "copies",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "1",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "library_loans",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('library_loans_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "library_loans",
+      "column_name": "book_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "library_loans",
+      "column_name": "student_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "library_loans",
+      "column_name": "borrowed_at",
+      "udt_name": "date",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_DATE",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "library_loans",
+      "column_name": "due_at",
+      "udt_name": "date",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "library_loans",
+      "column_name": "returned_at",
+      "udt_name": "date",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "marks",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('marks_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "marks",
+      "column_name": "student_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "marks",
+      "column_name": "subject_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "marks",
+      "column_name": "assessment",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 40,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "marks",
+      "column_name": "marks_obtained",
+      "udt_name": "numeric",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 5,
+      "numeric_scale": 1
+    },
+    {
+      "table_name": "marks",
+      "column_name": "max_marks",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "50",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "parent_links",
+      "column_name": "user_id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "parent_links",
+      "column_name": "student_id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "qr_tokens",
+      "column_name": "code",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "qr_tokens",
+      "column_name": "class_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "qr_tokens",
+      "column_name": "subject_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "qr_tokens",
+      "column_name": "date",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "qr_tokens",
+      "column_name": "hour",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "qr_tokens",
+      "column_name": "expires_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "question_bank",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('question_bank_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "question_bank",
+      "column_name": "subject_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "question_bank",
+      "column_name": "q",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "question_bank",
+      "column_name": "o1",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "question_bank",
+      "column_name": "o2",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "question_bank",
+      "column_name": "o3",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "question_bank",
+      "column_name": "o4",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "question_bank",
+      "column_name": "correct",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "question_bank",
+      "column_name": "created_by",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "quiz_attempts",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('quiz_attempts_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "quiz_attempts",
+      "column_name": "quiz_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "quiz_attempts",
+      "column_name": "student_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "quiz_attempts",
+      "column_name": "score",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "quiz_attempts",
+      "column_name": "total",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "quiz_attempts",
+      "column_name": "created_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": "now()",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "quiz_questions",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('quiz_questions_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "quiz_questions",
+      "column_name": "quiz_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "quiz_questions",
+      "column_name": "q",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "quiz_questions",
+      "column_name": "o1",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "quiz_questions",
+      "column_name": "o2",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "quiz_questions",
+      "column_name": "o3",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "quiz_questions",
+      "column_name": "o4",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "quiz_questions",
+      "column_name": "correct",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "quizzes",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('quizzes_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "quizzes",
+      "column_name": "subject_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "quizzes",
+      "column_name": "title",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "quizzes",
+      "column_name": "created_by",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "quizzes",
+      "column_name": "created_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": "now()",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "semester_results",
+      "column_name": "student_id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "semester_results",
+      "column_name": "subject_id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "semester_results",
+      "column_name": "external_marks",
+      "udt_name": "numeric",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 5,
+      "numeric_scale": 1
+    },
+    {
+      "table_name": "semester_results",
+      "column_name": "published",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "false",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "staff_profiles",
+      "column_name": "user_id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "staff_profiles",
+      "column_name": "title",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'Staff'::text",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "staff_profiles",
+      "column_name": "photo_url",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "''::text",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "staff_profiles",
+      "column_name": "department_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "students",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('students_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "students",
+      "column_name": "user_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "students",
+      "column_name": "class_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "students",
+      "column_name": "reg_no",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 20,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "students",
+      "column_name": "roll_no",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "students",
+      "column_name": "name",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 120,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "students",
+      "column_name": "photo_mime",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "students",
+      "column_name": "photo",
+      "udt_name": "bytea",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "subject_details",
+      "column_name": "subject_id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "subject_details",
+      "column_name": "staff_user_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "subject_details",
+      "column_name": "syllabus",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "''::text",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "subjects",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('subjects_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "subjects",
+      "column_name": "class_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "subjects",
+      "column_name": "name",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 120,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "subjects",
+      "column_name": "code",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 20,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "subjects",
+      "column_name": "is_elective",
+      "udt_name": "bool",
+      "is_nullable": "YES",
+      "column_default": "false",
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "subjects",
+      "column_name": "credits",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": "3",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "timetable",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('timetable_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "timetable",
+      "column_name": "class_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "timetable",
+      "column_name": "weekday",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "timetable",
+      "column_name": "hour",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "timetable",
+      "column_name": "subject_id",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "users",
+      "column_name": "id",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "nextval('users_id_seq'::regclass)",
+      "character_maximum_length": null,
+      "numeric_precision": 32,
+      "numeric_scale": 0
+    },
+    {
+      "table_name": "users",
+      "column_name": "mobile",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 15,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "users",
+      "column_name": "password_hash",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "users",
+      "column_name": "role",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 10,
+      "numeric_precision": null,
+      "numeric_scale": null
+    },
+    {
+      "table_name": "users",
+      "column_name": "name",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 120,
+      "numeric_precision": null,
+      "numeric_scale": null
+    }
+  ],
+  "constraints": [
+    {
+      "table_name": "announcements",
+      "name": "announcements_department_id_fkey",
+      "definition": "FOREIGN KEY (department_id) REFERENCES departments(id)"
+    },
+    {
+      "table_name": "announcements",
+      "name": "announcements_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "announcements",
+      "name": "announcements_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "announcements",
+      "name": "announcements_scope_not_null",
+      "definition": "NOT NULL scope"
+    },
+    {
+      "table_name": "announcements",
+      "name": "announcements_title_not_null",
+      "definition": "NOT NULL title"
+    },
+    {
+      "table_name": "app_settings",
+      "name": "app_settings_key_not_null",
+      "definition": "NOT NULL key"
+    },
+    {
+      "table_name": "app_settings",
+      "name": "app_settings_pkey",
+      "definition": "PRIMARY KEY (key)"
+    },
+    {
+      "table_name": "app_settings",
+      "name": "app_settings_value_not_null",
+      "definition": "NOT NULL value"
+    },
+    {
+      "table_name": "assignment_submissions",
+      "name": "assignment_submissions_assignment_id_fkey",
+      "definition": "FOREIGN KEY (assignment_id) REFERENCES assignments(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "assignment_submissions",
+      "name": "assignment_submissions_assignment_id_student_id_key",
+      "definition": "UNIQUE (assignment_id, student_id)"
+    },
+    {
+      "table_name": "assignment_submissions",
+      "name": "assignment_submissions_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "assignment_submissions",
+      "name": "assignment_submissions_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "assignment_submissions",
+      "name": "assignment_submissions_student_id_fkey",
+      "definition": "FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "assignments",
+      "name": "assignments_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "assignments",
+      "name": "assignments_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "assignments",
+      "name": "assignments_subject_id_fkey",
+      "definition": "FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "assignments",
+      "name": "assignments_title_not_null",
+      "definition": "NOT NULL title"
+    },
+    {
+      "table_name": "attendance",
+      "name": "attendance_date_not_null",
+      "definition": "NOT NULL date"
+    },
+    {
+      "table_name": "attendance",
+      "name": "attendance_hour_not_null",
+      "definition": "NOT NULL hour"
+    },
+    {
+      "table_name": "attendance",
+      "name": "attendance_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "attendance",
+      "name": "attendance_marked_by_fkey",
+      "definition": "FOREIGN KEY (marked_by) REFERENCES users(id) ON DELETE SET NULL"
+    },
+    {
+      "table_name": "attendance",
+      "name": "attendance_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "attendance",
+      "name": "attendance_status_check",
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['present'::character varying, 'absent'::character varying, 'od'::character varying, 'leave'::character varying, 'holiday'::character varying])::text[])))"
+    },
+    {
+      "table_name": "attendance",
+      "name": "attendance_status_not_null",
+      "definition": "NOT NULL status"
+    },
+    {
+      "table_name": "attendance",
+      "name": "attendance_student_id_date_hour_key",
+      "definition": "UNIQUE (student_id, date, hour)"
+    },
+    {
+      "table_name": "attendance",
+      "name": "attendance_student_id_fkey",
+      "definition": "FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "attendance",
+      "name": "attendance_subject_id_fkey",
+      "definition": "FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "calendar_items",
+      "name": "calendar_items_class_id_fkey",
+      "definition": "FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "calendar_items",
+      "name": "calendar_items_date_not_null",
+      "definition": "NOT NULL date"
+    },
+    {
+      "table_name": "calendar_items",
+      "name": "calendar_items_details_not_null",
+      "definition": "NOT NULL details"
+    },
+    {
+      "table_name": "calendar_items",
+      "name": "calendar_items_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "calendar_items",
+      "name": "calendar_items_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "calendar_items",
+      "name": "calendar_items_title_not_null",
+      "definition": "NOT NULL title"
+    },
+    {
+      "table_name": "classes",
+      "name": "classes_department_id_fkey",
+      "definition": "FOREIGN KEY (department_id) REFERENCES departments(id)"
+    },
+    {
+      "table_name": "classes",
+      "name": "classes_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "classes",
+      "name": "classes_name_not_null",
+      "definition": "NOT NULL name"
+    },
+    {
+      "table_name": "classes",
+      "name": "classes_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "classes",
+      "name": "classes_semester_not_null",
+      "definition": "NOT NULL semester"
+    },
+    {
+      "table_name": "college_attachments",
+      "name": "college_attachments_bytes_not_null",
+      "definition": "NOT NULL bytes"
+    },
+    {
+      "table_name": "college_attachments",
+      "name": "college_attachments_check",
+      "definition": "CHECK ((((kind = 'calendar'::text) AND (class_id IS NOT NULL) AND (subject_id IS NULL)) OR (((kind = 'syllabus'::text) OR (kind = 'material'::text)) AND (subject_id IS NOT NULL) AND (class_id IS NULL))))"
+    },
+    {
+      "table_name": "college_attachments",
+      "name": "college_attachments_class_id_fkey",
+      "definition": "FOREIGN KEY (class_id) REFERENCES classes(id)"
+    },
+    {
+      "table_name": "college_attachments",
+      "name": "college_attachments_created_at_not_null",
+      "definition": "NOT NULL created_at"
+    },
+    {
+      "table_name": "college_attachments",
+      "name": "college_attachments_filename_not_null",
+      "definition": "NOT NULL filename"
+    },
+    {
+      "table_name": "college_attachments",
+      "name": "college_attachments_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "college_attachments",
+      "name": "college_attachments_kind_not_null",
+      "definition": "NOT NULL kind"
+    },
+    {
+      "table_name": "college_attachments",
+      "name": "college_attachments_mime_not_null",
+      "definition": "NOT NULL mime"
+    },
+    {
+      "table_name": "college_attachments",
+      "name": "college_attachments_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "college_attachments",
+      "name": "college_attachments_subject_id_fkey",
+      "definition": "FOREIGN KEY (subject_id) REFERENCES subjects(id)"
+    },
+    {
+      "table_name": "college_attachments",
+      "name": "college_attachments_title_not_null",
+      "definition": "NOT NULL title"
+    },
+    {
+      "table_name": "college_attachments",
+      "name": "college_attachments_uploaded_by_fkey",
+      "definition": "FOREIGN KEY (uploaded_by) REFERENCES users(id)"
+    },
+    {
+      "table_name": "date_day_orders",
+      "name": "date_day_orders_class_id_fkey",
+      "definition": "FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "date_day_orders",
+      "name": "date_day_orders_class_id_not_null",
+      "definition": "NOT NULL class_id"
+    },
+    {
+      "table_name": "date_day_orders",
+      "name": "date_day_orders_date_not_null",
+      "definition": "NOT NULL date"
+    },
+    {
+      "table_name": "date_day_orders",
+      "name": "date_day_orders_day_order_check",
+      "definition": "CHECK (((day_order >= 1) AND (day_order <= 7)))"
+    },
+    {
+      "table_name": "date_day_orders",
+      "name": "date_day_orders_day_order_not_null",
+      "definition": "NOT NULL day_order"
+    },
+    {
+      "table_name": "date_day_orders",
+      "name": "date_day_orders_pkey",
+      "definition": "PRIMARY KEY (class_id, date)"
+    },
+    {
+      "table_name": "departments",
+      "name": "departments_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "departments",
+      "name": "departments_name_key",
+      "definition": "UNIQUE (name)"
+    },
+    {
+      "table_name": "departments",
+      "name": "departments_name_not_null",
+      "definition": "NOT NULL name"
+    },
+    {
+      "table_name": "departments",
+      "name": "departments_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "exam_fees",
+      "name": "exam_fees_amount_paise_check",
+      "definition": "CHECK ((amount_paise >= 0))"
+    },
+    {
+      "table_name": "exam_fees",
+      "name": "exam_fees_amount_paise_not_null",
+      "definition": "NOT NULL amount_paise"
+    },
+    {
+      "table_name": "exam_fees",
+      "name": "exam_fees_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "exam_fees",
+      "name": "exam_fees_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "exam_fees",
+      "name": "exam_fees_status_check",
+      "definition": "CHECK ((status = ANY (ARRAY['paid'::text, 'due'::text, 'unpaid'::text])))"
+    },
+    {
+      "table_name": "exam_fees",
+      "name": "exam_fees_status_not_null",
+      "definition": "NOT NULL status"
+    },
+    {
+      "table_name": "exam_fees",
+      "name": "exam_fees_student_id_fkey",
+      "definition": "FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "exam_fees",
+      "name": "exam_fees_title_not_null",
+      "definition": "NOT NULL title"
+    },
+    {
+      "table_name": "exam_fees",
+      "name": "exam_fees_updated_at_not_null",
+      "definition": "NOT NULL updated_at"
+    },
+    {
+      "table_name": "exams",
+      "name": "exams_class_id_fkey",
+      "definition": "FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "exams",
+      "name": "exams_duration_minutes_not_null",
+      "definition": "NOT NULL duration_minutes"
+    },
+    {
+      "table_name": "exams",
+      "name": "exams_exam_date_not_null",
+      "definition": "NOT NULL exam_date"
+    },
+    {
+      "table_name": "exams",
+      "name": "exams_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "exams",
+      "name": "exams_max_marks_not_null",
+      "definition": "NOT NULL max_marks"
+    },
+    {
+      "table_name": "exams",
+      "name": "exams_min_marks_not_null",
+      "definition": "NOT NULL min_marks"
+    },
+    {
+      "table_name": "exams",
+      "name": "exams_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "exams",
+      "name": "exams_start_time_not_null",
+      "definition": "NOT NULL start_time"
+    },
+    {
+      "table_name": "exams",
+      "name": "exams_subject_id_fkey",
+      "definition": "FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "exams",
+      "name": "exams_title_not_null",
+      "definition": "NOT NULL title"
+    },
+    {
+      "table_name": "library_books",
+      "name": "library_books_author_not_null",
+      "definition": "NOT NULL author"
+    },
+    {
+      "table_name": "library_books",
+      "name": "library_books_copies_check",
+      "definition": "CHECK ((copies >= 0))"
+    },
+    {
+      "table_name": "library_books",
+      "name": "library_books_copies_not_null",
+      "definition": "NOT NULL copies"
+    },
+    {
+      "table_name": "library_books",
+      "name": "library_books_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "library_books",
+      "name": "library_books_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "library_books",
+      "name": "library_books_title_not_null",
+      "definition": "NOT NULL title"
+    },
+    {
+      "table_name": "library_loans",
+      "name": "library_loans_book_id_fkey",
+      "definition": "FOREIGN KEY (book_id) REFERENCES library_books(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "library_loans",
+      "name": "library_loans_borrowed_at_not_null",
+      "definition": "NOT NULL borrowed_at"
+    },
+    {
+      "table_name": "library_loans",
+      "name": "library_loans_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "library_loans",
+      "name": "library_loans_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "library_loans",
+      "name": "library_loans_student_id_fkey",
+      "definition": "FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "marks",
+      "name": "marks_assessment_not_null",
+      "definition": "NOT NULL assessment"
+    },
+    {
+      "table_name": "marks",
+      "name": "marks_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "marks",
+      "name": "marks_marks_obtained_not_null",
+      "definition": "NOT NULL marks_obtained"
+    },
+    {
+      "table_name": "marks",
+      "name": "marks_max_marks_not_null",
+      "definition": "NOT NULL max_marks"
+    },
+    {
+      "table_name": "marks",
+      "name": "marks_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "marks",
+      "name": "marks_student_id_fkey",
+      "definition": "FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "marks",
+      "name": "marks_student_id_subject_id_assessment_key",
+      "definition": "UNIQUE (student_id, subject_id, assessment)"
+    },
+    {
+      "table_name": "marks",
+      "name": "marks_subject_id_fkey",
+      "definition": "FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "parent_links",
+      "name": "parent_links_pkey",
+      "definition": "PRIMARY KEY (user_id, student_id)"
+    },
+    {
+      "table_name": "parent_links",
+      "name": "parent_links_student_id_fkey",
+      "definition": "FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "parent_links",
+      "name": "parent_links_student_id_not_null",
+      "definition": "NOT NULL student_id"
+    },
+    {
+      "table_name": "parent_links",
+      "name": "parent_links_user_id_fkey",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "parent_links",
+      "name": "parent_links_user_id_not_null",
+      "definition": "NOT NULL user_id"
+    },
+    {
+      "table_name": "qr_tokens",
+      "name": "qr_tokens_code_not_null",
+      "definition": "NOT NULL code"
+    },
+    {
+      "table_name": "qr_tokens",
+      "name": "qr_tokens_pkey",
+      "definition": "PRIMARY KEY (code)"
+    },
+    {
+      "table_name": "question_bank",
+      "name": "question_bank_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "question_bank",
+      "name": "question_bank_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "question_bank",
+      "name": "question_bank_q_not_null",
+      "definition": "NOT NULL q"
+    },
+    {
+      "table_name": "question_bank",
+      "name": "question_bank_subject_id_fkey",
+      "definition": "FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "quiz_attempts",
+      "name": "quiz_attempts_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "quiz_attempts",
+      "name": "quiz_attempts_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "quiz_attempts",
+      "name": "quiz_attempts_quiz_id_fkey",
+      "definition": "FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "quiz_attempts",
+      "name": "quiz_attempts_student_id_fkey",
+      "definition": "FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "quiz_questions",
+      "name": "quiz_questions_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "quiz_questions",
+      "name": "quiz_questions_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "quiz_questions",
+      "name": "quiz_questions_q_not_null",
+      "definition": "NOT NULL q"
+    },
+    {
+      "table_name": "quiz_questions",
+      "name": "quiz_questions_quiz_id_fkey",
+      "definition": "FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "quizzes",
+      "name": "quizzes_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "quizzes",
+      "name": "quizzes_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "quizzes",
+      "name": "quizzes_subject_id_fkey",
+      "definition": "FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "quizzes",
+      "name": "quizzes_title_not_null",
+      "definition": "NOT NULL title"
+    },
+    {
+      "table_name": "semester_results",
+      "name": "semester_results_external_marks_check",
+      "definition": "CHECK (((external_marks >= (0)::numeric) AND (external_marks <= (75)::numeric)))"
+    },
+    {
+      "table_name": "semester_results",
+      "name": "semester_results_pkey",
+      "definition": "PRIMARY KEY (student_id, subject_id)"
+    },
+    {
+      "table_name": "semester_results",
+      "name": "semester_results_published_not_null",
+      "definition": "NOT NULL published"
+    },
+    {
+      "table_name": "semester_results",
+      "name": "semester_results_student_id_fkey",
+      "definition": "FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "semester_results",
+      "name": "semester_results_student_id_not_null",
+      "definition": "NOT NULL student_id"
+    },
+    {
+      "table_name": "semester_results",
+      "name": "semester_results_subject_id_fkey",
+      "definition": "FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "semester_results",
+      "name": "semester_results_subject_id_not_null",
+      "definition": "NOT NULL subject_id"
+    },
+    {
+      "table_name": "staff_profiles",
+      "name": "staff_profiles_department_id_fkey",
+      "definition": "FOREIGN KEY (department_id) REFERENCES departments(id)"
+    },
+    {
+      "table_name": "staff_profiles",
+      "name": "staff_profiles_photo_url_not_null",
+      "definition": "NOT NULL photo_url"
+    },
+    {
+      "table_name": "staff_profiles",
+      "name": "staff_profiles_pkey",
+      "definition": "PRIMARY KEY (user_id)"
+    },
+    {
+      "table_name": "staff_profiles",
+      "name": "staff_profiles_title_not_null",
+      "definition": "NOT NULL title"
+    },
+    {
+      "table_name": "staff_profiles",
+      "name": "staff_profiles_user_id_fkey",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "staff_profiles",
+      "name": "staff_profiles_user_id_not_null",
+      "definition": "NOT NULL user_id"
+    },
+    {
+      "table_name": "students",
+      "name": "students_class_id_fkey",
+      "definition": "FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "students",
+      "name": "students_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "students",
+      "name": "students_name_not_null",
+      "definition": "NOT NULL name"
+    },
+    {
+      "table_name": "students",
+      "name": "students_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "students",
+      "name": "students_reg_no_key",
+      "definition": "UNIQUE (reg_no)"
+    },
+    {
+      "table_name": "students",
+      "name": "students_reg_no_not_null",
+      "definition": "NOT NULL reg_no"
+    },
+    {
+      "table_name": "students",
+      "name": "students_user_id_fkey",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "students",
+      "name": "students_user_id_key",
+      "definition": "UNIQUE (user_id)"
+    },
+    {
+      "table_name": "subject_details",
+      "name": "subject_details_pkey",
+      "definition": "PRIMARY KEY (subject_id)"
+    },
+    {
+      "table_name": "subject_details",
+      "name": "subject_details_staff_user_id_fkey",
+      "definition": "FOREIGN KEY (staff_user_id) REFERENCES users(id) ON DELETE SET NULL"
+    },
+    {
+      "table_name": "subject_details",
+      "name": "subject_details_subject_id_fkey",
+      "definition": "FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "subject_details",
+      "name": "subject_details_subject_id_not_null",
+      "definition": "NOT NULL subject_id"
+    },
+    {
+      "table_name": "subject_details",
+      "name": "subject_details_syllabus_not_null",
+      "definition": "NOT NULL syllabus"
+    },
+    {
+      "table_name": "subjects",
+      "name": "subjects_class_id_fkey",
+      "definition": "FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "subjects",
+      "name": "subjects_code_not_null",
+      "definition": "NOT NULL code"
+    },
+    {
+      "table_name": "subjects",
+      "name": "subjects_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "subjects",
+      "name": "subjects_name_not_null",
+      "definition": "NOT NULL name"
+    },
+    {
+      "table_name": "subjects",
+      "name": "subjects_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "timetable",
+      "name": "timetable_class_id_fkey",
+      "definition": "FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "timetable",
+      "name": "timetable_class_id_weekday_hour_key",
+      "definition": "UNIQUE (class_id, weekday, hour)"
+    },
+    {
+      "table_name": "timetable",
+      "name": "timetable_hour_not_null",
+      "definition": "NOT NULL hour"
+    },
+    {
+      "table_name": "timetable",
+      "name": "timetable_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "timetable",
+      "name": "timetable_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "timetable",
+      "name": "timetable_subject_id_fkey",
+      "definition": "FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE"
+    },
+    {
+      "table_name": "timetable",
+      "name": "timetable_weekday_not_null",
+      "definition": "NOT NULL weekday"
+    },
+    {
+      "table_name": "users",
+      "name": "users_id_not_null",
+      "definition": "NOT NULL id"
+    },
+    {
+      "table_name": "users",
+      "name": "users_mobile_key",
+      "definition": "UNIQUE (mobile)"
+    },
+    {
+      "table_name": "users",
+      "name": "users_mobile_not_null",
+      "definition": "NOT NULL mobile"
+    },
+    {
+      "table_name": "users",
+      "name": "users_name_not_null",
+      "definition": "NOT NULL name"
+    },
+    {
+      "table_name": "users",
+      "name": "users_password_hash_not_null",
+      "definition": "NOT NULL password_hash"
+    },
+    {
+      "table_name": "users",
+      "name": "users_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "users",
+      "name": "users_role_check",
+      "definition": "CHECK (((role)::text = ANY ((ARRAY['student'::character varying, 'staff'::character varying, 'incharge'::character varying, 'admin'::character varying, 'superadmin'::character varying, 'parent'::character varying])::text[])))"
+    },
+    {
+      "table_name": "users",
+      "name": "users_role_not_null",
+      "definition": "NOT NULL role"
+    }
+  ],
+  "indexes": [
+    {
+      "tablename": "announcements",
+      "indexname": "announcements_pkey",
+      "indexdef": "CREATE UNIQUE INDEX announcements_pkey ON public.announcements USING btree (id)"
+    },
+    {
+      "tablename": "announcements",
+      "indexname": "idx_ann_dept",
+      "indexdef": "CREATE INDEX idx_ann_dept ON public.announcements USING btree (department_id)"
+    },
+    {
+      "tablename": "app_settings",
+      "indexname": "app_settings_pkey",
+      "indexdef": "CREATE UNIQUE INDEX app_settings_pkey ON public.app_settings USING btree (key)"
+    },
+    {
+      "tablename": "assignment_submissions",
+      "indexname": "assignment_submissions_assignment_id_student_id_key",
+      "indexdef": "CREATE UNIQUE INDEX assignment_submissions_assignment_id_student_id_key ON public.assignment_submissions USING btree (assignment_id, student_id)"
+    },
+    {
+      "tablename": "assignment_submissions",
+      "indexname": "assignment_submissions_pkey",
+      "indexdef": "CREATE UNIQUE INDEX assignment_submissions_pkey ON public.assignment_submissions USING btree (id)"
+    },
+    {
+      "tablename": "assignment_submissions",
+      "indexname": "idx_asub_assignment",
+      "indexdef": "CREATE INDEX idx_asub_assignment ON public.assignment_submissions USING btree (assignment_id)"
+    },
+    {
+      "tablename": "assignments",
+      "indexname": "assignments_pkey",
+      "indexdef": "CREATE UNIQUE INDEX assignments_pkey ON public.assignments USING btree (id)"
+    },
+    {
+      "tablename": "attendance",
+      "indexname": "attendance_pkey",
+      "indexdef": "CREATE UNIQUE INDEX attendance_pkey ON public.attendance USING btree (id)"
+    },
+    {
+      "tablename": "attendance",
+      "indexname": "attendance_student_id_date_hour_key",
+      "indexdef": "CREATE UNIQUE INDEX attendance_student_id_date_hour_key ON public.attendance USING btree (student_id, date, hour)"
+    },
+    {
+      "tablename": "attendance",
+      "indexname": "idx_att_date",
+      "indexdef": "CREATE INDEX idx_att_date ON public.attendance USING btree (date, hour)"
+    },
+    {
+      "tablename": "attendance",
+      "indexname": "idx_att_student",
+      "indexdef": "CREATE INDEX idx_att_student ON public.attendance USING btree (student_id, date)"
+    },
+    {
+      "tablename": "attendance",
+      "indexname": "idx_att_student_subject",
+      "indexdef": "CREATE INDEX idx_att_student_subject ON public.attendance USING btree (student_id, subject_id)"
+    },
+    {
+      "tablename": "calendar_items",
+      "indexname": "calendar_items_pkey",
+      "indexdef": "CREATE UNIQUE INDEX calendar_items_pkey ON public.calendar_items USING btree (id)"
+    },
+    {
+      "tablename": "calendar_items",
+      "indexname": "idx_calendar_class_date",
+      "indexdef": "CREATE INDEX idx_calendar_class_date ON public.calendar_items USING btree (class_id, date)"
+    },
+    {
+      "tablename": "classes",
+      "indexname": "classes_pkey",
+      "indexdef": "CREATE UNIQUE INDEX classes_pkey ON public.classes USING btree (id)"
+    },
+    {
+      "tablename": "college_attachments",
+      "indexname": "college_attachments_pkey",
+      "indexdef": "CREATE UNIQUE INDEX college_attachments_pkey ON public.college_attachments USING btree (id)"
+    },
+    {
+      "tablename": "college_attachments",
+      "indexname": "idx_college_attachments_class",
+      "indexdef": "CREATE INDEX idx_college_attachments_class ON public.college_attachments USING btree (class_id, kind)"
+    },
+    {
+      "tablename": "college_attachments",
+      "indexname": "idx_college_attachments_subject",
+      "indexdef": "CREATE INDEX idx_college_attachments_subject ON public.college_attachments USING btree (subject_id, kind)"
+    },
+    {
+      "tablename": "date_day_orders",
+      "indexname": "date_day_orders_pkey",
+      "indexdef": "CREATE UNIQUE INDEX date_day_orders_pkey ON public.date_day_orders USING btree (class_id, date)"
+    },
+    {
+      "tablename": "departments",
+      "indexname": "departments_name_key",
+      "indexdef": "CREATE UNIQUE INDEX departments_name_key ON public.departments USING btree (name)"
+    },
+    {
+      "tablename": "departments",
+      "indexname": "departments_pkey",
+      "indexdef": "CREATE UNIQUE INDEX departments_pkey ON public.departments USING btree (id)"
+    },
+    {
+      "tablename": "exam_fees",
+      "indexname": "exam_fees_pkey",
+      "indexdef": "CREATE UNIQUE INDEX exam_fees_pkey ON public.exam_fees USING btree (id)"
+    },
+    {
+      "tablename": "exam_fees",
+      "indexname": "idx_fees_student",
+      "indexdef": "CREATE INDEX idx_fees_student ON public.exam_fees USING btree (student_id)"
+    },
+    {
+      "tablename": "exams",
+      "indexname": "exams_pkey",
+      "indexdef": "CREATE UNIQUE INDEX exams_pkey ON public.exams USING btree (id)"
+    },
+    {
+      "tablename": "library_books",
+      "indexname": "library_books_pkey",
+      "indexdef": "CREATE UNIQUE INDEX library_books_pkey ON public.library_books USING btree (id)"
+    },
+    {
+      "tablename": "library_loans",
+      "indexname": "idx_loans_student",
+      "indexdef": "CREATE INDEX idx_loans_student ON public.library_loans USING btree (student_id)"
+    },
+    {
+      "tablename": "library_loans",
+      "indexname": "library_loans_pkey",
+      "indexdef": "CREATE UNIQUE INDEX library_loans_pkey ON public.library_loans USING btree (id)"
+    },
+    {
+      "tablename": "marks",
+      "indexname": "idx_marks_student",
+      "indexdef": "CREATE INDEX idx_marks_student ON public.marks USING btree (student_id)"
+    },
+    {
+      "tablename": "marks",
+      "indexname": "idx_marks_student_subject",
+      "indexdef": "CREATE INDEX idx_marks_student_subject ON public.marks USING btree (student_id, subject_id)"
+    },
+    {
+      "tablename": "marks",
+      "indexname": "idx_marks_subject",
+      "indexdef": "CREATE INDEX idx_marks_subject ON public.marks USING btree (subject_id)"
+    },
+    {
+      "tablename": "marks",
+      "indexname": "marks_pkey",
+      "indexdef": "CREATE UNIQUE INDEX marks_pkey ON public.marks USING btree (id)"
+    },
+    {
+      "tablename": "marks",
+      "indexname": "marks_student_id_subject_id_assessment_key",
+      "indexdef": "CREATE UNIQUE INDEX marks_student_id_subject_id_assessment_key ON public.marks USING btree (student_id, subject_id, assessment)"
+    },
+    {
+      "tablename": "parent_links",
+      "indexname": "idx_plinks_student",
+      "indexdef": "CREATE INDEX idx_plinks_student ON public.parent_links USING btree (student_id)"
+    },
+    {
+      "tablename": "parent_links",
+      "indexname": "parent_links_pkey",
+      "indexdef": "CREATE UNIQUE INDEX parent_links_pkey ON public.parent_links USING btree (user_id, student_id)"
+    },
+    {
+      "tablename": "qr_tokens",
+      "indexname": "qr_tokens_pkey",
+      "indexdef": "CREATE UNIQUE INDEX qr_tokens_pkey ON public.qr_tokens USING btree (code)"
+    },
+    {
+      "tablename": "question_bank",
+      "indexname": "question_bank_pkey",
+      "indexdef": "CREATE UNIQUE INDEX question_bank_pkey ON public.question_bank USING btree (id)"
+    },
+    {
+      "tablename": "quiz_attempts",
+      "indexname": "idx_qatt_quiz",
+      "indexdef": "CREATE INDEX idx_qatt_quiz ON public.quiz_attempts USING btree (quiz_id)"
+    },
+    {
+      "tablename": "quiz_attempts",
+      "indexname": "quiz_attempts_pkey",
+      "indexdef": "CREATE UNIQUE INDEX quiz_attempts_pkey ON public.quiz_attempts USING btree (id)"
+    },
+    {
+      "tablename": "quiz_questions",
+      "indexname": "quiz_questions_pkey",
+      "indexdef": "CREATE UNIQUE INDEX quiz_questions_pkey ON public.quiz_questions USING btree (id)"
+    },
+    {
+      "tablename": "quizzes",
+      "indexname": "quizzes_pkey",
+      "indexdef": "CREATE UNIQUE INDEX quizzes_pkey ON public.quizzes USING btree (id)"
+    },
+    {
+      "tablename": "semester_results",
+      "indexname": "idx_semres_student",
+      "indexdef": "CREATE INDEX idx_semres_student ON public.semester_results USING btree (student_id)"
+    },
+    {
+      "tablename": "semester_results",
+      "indexname": "semester_results_pkey",
+      "indexdef": "CREATE UNIQUE INDEX semester_results_pkey ON public.semester_results USING btree (student_id, subject_id)"
+    },
+    {
+      "tablename": "staff_profiles",
+      "indexname": "staff_profiles_pkey",
+      "indexdef": "CREATE UNIQUE INDEX staff_profiles_pkey ON public.staff_profiles USING btree (user_id)"
+    },
+    {
+      "tablename": "students",
+      "indexname": "idx_students_class",
+      "indexdef": "CREATE INDEX idx_students_class ON public.students USING btree (class_id)"
+    },
+    {
+      "tablename": "students",
+      "indexname": "students_pkey",
+      "indexdef": "CREATE UNIQUE INDEX students_pkey ON public.students USING btree (id)"
+    },
+    {
+      "tablename": "students",
+      "indexname": "students_reg_no_key",
+      "indexdef": "CREATE UNIQUE INDEX students_reg_no_key ON public.students USING btree (reg_no)"
+    },
+    {
+      "tablename": "students",
+      "indexname": "students_user_id_key",
+      "indexdef": "CREATE UNIQUE INDEX students_user_id_key ON public.students USING btree (user_id)"
+    },
+    {
+      "tablename": "subject_details",
+      "indexname": "subject_details_pkey",
+      "indexdef": "CREATE UNIQUE INDEX subject_details_pkey ON public.subject_details USING btree (subject_id)"
+    },
+    {
+      "tablename": "subjects",
+      "indexname": "subjects_pkey",
+      "indexdef": "CREATE UNIQUE INDEX subjects_pkey ON public.subjects USING btree (id)"
+    },
+    {
+      "tablename": "timetable",
+      "indexname": "idx_tt_class_day_hour",
+      "indexdef": "CREATE INDEX idx_tt_class_day_hour ON public.timetable USING btree (class_id, weekday, hour)"
+    },
+    {
+      "tablename": "timetable",
+      "indexname": "timetable_class_id_weekday_hour_key",
+      "indexdef": "CREATE UNIQUE INDEX timetable_class_id_weekday_hour_key ON public.timetable USING btree (class_id, weekday, hour)"
+    },
+    {
+      "tablename": "timetable",
+      "indexname": "timetable_pkey",
+      "indexdef": "CREATE UNIQUE INDEX timetable_pkey ON public.timetable USING btree (id)"
+    },
+    {
+      "tablename": "users",
+      "indexname": "users_mobile_key",
+      "indexdef": "CREATE UNIQUE INDEX users_mobile_key ON public.users USING btree (mobile)"
+    },
+    {
+      "tablename": "users",
+      "indexname": "users_pkey",
+      "indexdef": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)"
+    }
+  ]
+}
