@@ -12,7 +12,7 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%;overflow-x:hidden}
-body{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;overflow-x:hidden}
+body{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;overflow-x:clip}
 #app{max-width:480px;margin:0 auto;min-height:100vh;padding-bottom:86px}
 h1{font-size:21px;font-weight:800;letter-spacing:.2px}
 h3{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px}
@@ -240,6 +240,82 @@ body.dark .step.locked{background:#10281b}body.dark .step.unlocked{background:#1
 body.dark .seg{background:#222844}
 .aprow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .aprow:first-of-type{border-top:none}
+
+/* ===== v19 marks sheet redesign: page-scroll, no hidden horizontal scroll ===== */
+#app{--hdh:78px;--barh:56px}
+.tblwrap.rt{overflow:visible;max-height:none;border:none;background:transparent;border-radius:0}
+table.rt{width:100%;min-width:0}
+.rt thead th{top:var(--hdh);z-index:5;background:#f1f0ff}
+body.dark .rt thead th{background:#222844}
+.rt td.nm,.rt th.nm{position:static;max-width:none;min-width:0;box-shadow:none}
+.rt td.nm{text-align:left}
+.rt td,.rt th{white-space:normal}
+@media(max-width:700px){
+  .rt thead{display:none}
+  .rt,.rt tbody,.rt tr,.rt td{display:block;width:100%}
+  .rt tr{border:1px solid var(--line);border-radius:14px;margin:0 0 10px;padding:8px 12px;background:var(--card);box-shadow:0 1px 6px rgba(28,21,51,.05)}
+  .rt td{display:flex;justify-content:space-between;align-items:center;gap:10px;border:none;padding:6px 0;text-align:right;background:transparent}
+  .rt td::before{content:attr(data-label);font-size:11.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;text-align:left}
+  .rt td.nm{display:block;text-align:left;font-size:15px;border-bottom:1px dashed var(--line);padding:2px 0 8px;margin-bottom:2px}
+  .rt td.nm::before{content:none}
+  .rt td.act{justify-content:flex-start;flex-wrap:wrap}
+  .rt td.act::before{content:none}
+  .rt td.long{display:block;text-align:left}
+  .rt td.long::before{display:block;margin-bottom:2px}
+}
+.mk-bar{position:sticky;top:var(--hdh);z-index:20;margin:0 14px;padding:8px 0 6px;background:var(--bg,#f4f5fb)}
+body.dark .mk-bar{background:#12162a}
+.mk-chips{display:flex;gap:6px}
+.mk-chip{flex:1 1 0;min-width:0;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:6px 3px 7px;text-align:center;cursor:pointer;font-family:inherit;color:var(--ink)}
+.mk-chip b{display:block;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-chip small{display:block;font-size:10.5px;font-weight:800;color:var(--muted);margin-top:1px;white-space:nowrap}
+.mk-chip i{display:block;height:4px;border-radius:9px;background:#e4e6f5;margin:4px 8px 0;overflow:hidden}
+.mk-chip i u{display:block;height:100%;background:var(--brand);border-radius:9px}
+.mk-chip.st-locked{background:#e7f8ee;border-color:#86efac}.mk-chip.st-locked small{color:#15803d}.mk-chip.st-locked i u{background:#16a34a}
+.mk-chip.st-unlocked{background:#e0e7ff;border-color:#a5b4fc}.mk-chip.st-unlocked small{color:#4338ca}
+.mk-chip.req{background:#fef3c7;border-color:#fcd34d}.mk-chip.req small{color:#b45309}
+body.dark .mk-chip.st-locked{background:#10281b}body.dark .mk-chip.st-unlocked{background:#1f2447}body.dark .mk-chip.req{background:#33280c}
+#msmsg:empty{display:none}#msmsg{margin-top:6px}
+.mk-head{display:none}
+.mk-list{margin:0 14px}
+.mk-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:11px 9px 12px;margin-bottom:9px;box-shadow:0 1px 6px rgba(28,21,51,.05)}
+.mk-top{display:flex;align-items:center;gap:10px}
+.mk-no{width:28px;height:28px;border-radius:50%;background:#eef0ff;color:var(--brand);font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;flex:none}
+body.dark .mk-no{background:#1f2447}
+.mk-who{flex:1;min-width:0}.mk-who b{display:block;font-size:14.5px;line-height:1.25;overflow-wrap:anywhere}.mk-who small{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
+.mk-tot{display:flex;gap:6px;flex:none}
+.mk-tot span{font-size:11px;font-weight:800;border-radius:9px;background:#f1f0ff;color:var(--muted);padding:4px 7px;text-align:center;line-height:1.2}
+.mk-tot span b{display:block;font-size:13px;color:var(--ink)}
+body.dark .mk-tot span{background:#222844}
+.mk-grid{display:grid;grid-template-columns:repeat(var(--c,5),minmax(0,1fr));gap:5px;margin-top:9px}
+.mk-f{display:block;margin:0;text-transform:none;letter-spacing:0}
+.mk-f>span{display:block;font-size:10px;font-weight:800;color:var(--muted);text-align:center;margin-bottom:3px;white-space:nowrap}
+.mk-f input.mc{width:100%;box-sizing:border-box;padding:10px 2px;font-size:16px;text-align:center;border-radius:10px;margin:0;font-weight:700}
+.mk-f input.mc.bad{background:#fee2e2;border-color:#f87171;color:#991b1b}
+.mk-f input.mc.dirty{border-color:var(--brand);background:#eef0ff}body.dark .mk-f input.mc.dirty{background:#1f2447}
+.mk-v{display:block;text-align:center;padding:10px 2px;border-radius:10px;background:#f4f5fb;font-weight:800;font-size:15px;color:var(--ink)}
+body.dark .mk-v{background:#1b2036}
+.mk-v.failc{color:var(--bad);background:#fee2e2}
+.mk-fab{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:45;border:none;border-radius:999px;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-weight:800;font-size:14px;padding:13px 22px;box-shadow:0 8px 22px rgba(91,91,214,.4);cursor:pointer;display:none;white-space:nowrap}
+.mk-fab.show{display:block}
+.mk-sumt{width:100%;border-collapse:collapse;font-size:13px}.mk-sumt th,.mk-sumt td{padding:7px 4px;text-align:center;border-bottom:1px solid var(--line)}.mk-sumt th:first-child,.mk-sumt td:first-child{text-align:left;font-weight:800}.mk-sumt th{font-size:11px;color:var(--muted);text-transform:uppercase}
+.mk-mxrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:13px;font-weight:700}
+.mk-mxrow input{width:70px!important;margin:0!important;padding:6px!important}
+@media(min-width:900px){
+  .mk-list,.mk-bar{margin-left:auto;margin-right:auto;max-width:1152px}
+  .mk-bar{padding-left:0;padding-right:0}
+  .mk-head{display:grid;position:sticky;top:calc(var(--hdh) + var(--barh));z-index:15;grid-template-columns:34px 240px 1fr 150px;gap:12px;background:#f1f0ff;border:1px solid var(--line);border-radius:12px;padding:8px 14px;margin:0 0 8px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+  body.dark .mk-head{background:#222844}
+  .mk-head .g{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;text-align:center}
+  .mk-top{display:contents}.mk-grid{order:3}.mk-tot{order:4}
+  .mk-card{display:grid;grid-template-columns:34px 240px 1fr 150px;gap:12px;align-items:center;padding:8px 14px;margin-bottom:6px;border-radius:12px}
+  .mk-grid{margin:0;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px}
+  .mk-f>span{display:none}
+  .mk-f input.mc,.mk-v{padding:8px 2px}
+  .mk-tot{justify-content:flex-end}
+}
+.mk-sheetbtns{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.mk-sheetbtns .btn{margin-top:0}
 </style>
 </head>
 <body>
@@ -921,6 +997,7 @@ const nz=(v)=>v===null||v===undefined||v==='';
 const msPill=(st,req)=>st==='locked'?(req?'<span class="pill warn">&#9203; Edit requested</span>':'<span class="pill ok">&#128274; Locked</span>'):st==='unlocked'?'<span class="pill info">&#128275; Edit access</span>':'<span class="pill grey">&#9998; Open</span>';
 function msVal(D,k,s){const e=msState.edits[k];if(e&&e[s.student_id]!==undefined)return e[s.student_id];const v=s.marks[k];return v===undefined?'':v;}
 async function pageSMarks(){
+  const y0=window._msKeep||0;window._msKeep=0;
   loading();$app.classList.add('wide');
   try {
     const classes=await ensureClasses();
@@ -940,23 +1017,23 @@ async function pageSMarks(){
     const coreA=A.filter(a=>a.core);
     const doneN=coreA.filter(a=>S[a.key].status==='locked').length;
     let html=hd('Marks Sheet',sub.name+' · '+sub.class_name);
+    const lockN=(k)=>S[k].status;
+    const filled=(a)=>D.students.filter(x=>!nz(msVal(D,a.key,x))).length;
     html+='<div class="card">'+clsSel+'<label'+(clsSel?'':' style="margin-top:0"')+'>Subject</label><select id="msub">'+subs.map(s=>'<option value="'+s.id+'"'+(s.id===msState.subject?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select>'+
-      '<div class="steps">'+coreA.map(a=>'<div class="step '+S[a.key].status+'"><b>'+a.short+'</b><span>'+(S[a.key].status==='locked'?'&#128274; Locked':S[a.key].status==='unlocked'?'&#128275; Editing':'&#9998; Open')+'</span></div>').join('')+
-      '<div class="step '+(D.submission.status==='submitted'?'locked':'open')+'"><b>Result</b><span>'+(D.submission.status==='submitted'?'&#10004; Generated':'Waiting')+'</span></div></div>'+
-      '<div class="muted" style="margin-top:8px">'+doneN+' of '+coreA.length+' columns locked. Type marks in a column, press <b>Save</b> to keep a draft or <b>Lock</b> to save the whole column. A locked column can only be edited when the admin gives access.</div></div>';
-    html+='<div class="card" style="padding:12px"><div class="row" style="gap:8px"><input id="msq" type="search" placeholder="Search name, reg no or roll no" value="'+esc(msState.q)+'" style="flex:1;margin:0"><button class="btn sm ghost" id="msx" style="margin-top:0">'+(msState.extra?'Hide':'Show')+' Practical / Model</button></div><div id="msmsg" style="margin-top:8px"></div>'+
-      '<div class="tblwrap" style="margin-top:10px"><table class="mg"><thead><tr><th class="nm">Student</th>'+shown.map(a=>'<th>'+a.short+'<br><span class="mx">/ '+(a.max!==null?a.max:'<input class="mxin" id="mx_'+a.key.replace(/\W/g,'')+'" type="number" min="1" max="200" value="'+maxOf(a)+'"'+(S[a.key].status==='locked'?' disabled':'')+'>')+'</span></th>').join('')+'<th>Att %</th><th>Internal<br><span class="mx">/ 25</span></th></tr>'+
-      '<tr class="act"><th class="nm"></th>'+shown.map(a=>{const st=S[a.key].status,i=A.indexOf(a);let b='';
-        if(st==='open')b='<button class="mbtn" data-act="draft" data-i="'+i+'">Save</button><button class="mbtn pri" data-act="lock" data-i="'+i+'">Lock</button>';
-        else if(st==='unlocked')b='<button class="mbtn pri" data-act="lock" data-i="'+i+'">Save &amp; Lock</button>'+(admin?'<button class="mbtn" data-act="relock" data-i="'+i+'">Cancel</button>':'');
-        else b=admin?'<button class="mbtn" data-act="grant" data-i="'+i+'">Unlock</button>':(S[a.key].request?'':'<button class="mbtn" data-act="request" data-i="'+i+'">Request edit</button>');
-        return '<th>'+msPill(st,!!S[a.key].request)+'<div class="acts">'+b+'</div></th>';}).join('')+'<th></th><th></th></tr></thead><tbody>'+
-      rows.map((s,ri)=>'<tr><td class="nm"><b>'+esc(s.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(s.reg_no)+'</span></td>'+shown.map(a=>{const i=A.indexOf(a),st=S[a.key].status,v=msVal(D,a.key,s);
-        if(st==='locked')return '<td class="'+(a.key.startsWith('Internal')&&v!==''&&v<35?'failc':'')+'">'+(v===''?'-':v)+'</td>';
-        return '<td><input class="mc" inputmode="decimal" data-i="'+i+'" data-sid="'+s.student_id+'" data-r="'+ri+'" value="'+esc(v)+'" placeholder="-" aria-label="'+esc(s.name+' '+a.short)+'"></td>';}).join('')+
-        '<td>'+(s.att.total?Math.round(s.att.present/s.att.total*1000)/10+'%':'-')+'</td><td><b>'+(s.internal===null?'-':s.internal.toFixed(2))+'</b></td></tr>').join('')+
-      (rows.length?'':'<tr><td class="nm">No match</td><td colspan="'+(shown.length+2)+'"></td></tr>')+'</tbody><tfoot id="msfoot"></tfoot></table></div>'+
-      '<div class="muted" style="margin-top:8px">Tip: press Enter to move down a column. You can paste a whole column from Excel into the first box. Enter 0 for an absent student, every row must be filled before Lock.</div></div>';
+      '<div class="row" style="gap:8px;margin-top:10px"><input id="msq" type="search" placeholder="Search name, reg no or roll no" value="'+esc(msState.q)+'" style="flex:1;margin:0"><button class="btn sm ghost" id="msx" style="margin-top:0">'+(msState.extra?'Hide':'Show')+' Practical / Model</button></div>'+
+      (shown.some(a=>a.max===null)?'<div class="mk-mxrow">'+shown.filter(a=>a.max===null).map(a=>'<span>'+a.short+' out of <input class="mxin" id="mx_'+a.key.replace(/\W/g,'')+'" type="number" min="1" max="200" value="'+maxOf(a)+'"'+(S[a.key].status==='locked'?' disabled':'')+'></span>').join('')+'</div>':'')+
+      '<div class="muted" style="margin-top:8px">'+doneN+' of '+coreA.length+' columns locked. Tap a column below to save a draft, lock it or ask for edit access. Type each mark in its box, Enter moves to the next student.</div></div>';
+    html+='<div class="mk-bar" id="mkbar"><div class="mk-chips">'+shown.map(a=>{const i=A.indexOf(a),st=S[a.key].status,req=!!S[a.key].request&&st==='locked',n=filled(a),tot=D.students.length||1;
+      return '<button class="mk-chip st-'+st+(req?' req':'')+'" data-chip="'+i+'" id="chip'+i+'"><b>'+a.short+'</b><small>'+(st==='locked'?(req?'&#9203; ':'&#128274; '):st==='unlocked'?'&#128275; ':'&#9998; ')+'<span class="cn">'+n+'</span>/'+D.students.length+'</small><i><u style="width:'+Math.round(n/tot*100)+'%"></u></i></button>';}).join('')+'</div><div id="msmsg"></div></div>';
+    html+='<div class="mk-list mk" style="--n:'+shown.length+';--c:'+(shown.length<=5?shown.length:Math.ceil(shown.length/2))+'"><div class="mk-head"><span></span><span>Student</span><span class="g">'+shown.map(a=>'<span>'+a.short+'<br>/ '+maxOf(a)+'</span>').join('')+'</span><span style="text-align:center">Att % &middot; Internal</span></div>'+
+      rows.map((s,ri)=>'<div class="mk-card"><div class="mk-top"><span class="mk-no">'+(ri+1)+'</span><div class="mk-who"><b>'+esc(s.name)+'</b><small>'+esc(s.reg_no)+(s.roll_no?' &middot; Roll '+esc(s.roll_no):'')+'</small></div>'+
+        '<div class="mk-tot"><span>Att<b>'+(s.att.total?Math.round(s.att.present/s.att.total*1000)/10+'%':'-')+'</b></span><span>Internal<b>'+(s.internal===null?'-':s.internal.toFixed(2))+'</b></span></div></div>'+
+        '<div class="mk-grid">'+shown.map(a=>{const i=A.indexOf(a),st=S[a.key].status,v=msVal(D,a.key,s),lab='<span>'+a.short+' /'+maxOf(a)+'</span>';
+          if(st==='locked')return '<div class="mk-f">'+lab+'<b class="mk-v'+(a.key.startsWith('Internal')&&v!==''&&v<D.cfg.cia_pass?' failc':'')+'">'+(v===''?'-':esc(v))+'</b></div>';
+          return '<label class="mk-f">'+lab+'<input class="mc" inputmode="decimal" data-i="'+i+'" data-sid="'+s.student_id+'" data-r="'+ri+'" value="'+esc(v)+'" placeholder="-" aria-label="'+esc(s.name+' '+a.short)+'"></label>';}).join('')+'</div></div>').join('')+
+      (rows.length?'':'<div class="empty">No student matches your search.</div>')+'</div>'+
+      '<div class="card"><h3>Class summary</h3><table class="mk-sumt"><thead><tr><th>Column</th><th>Average</th><th>Highest</th><th>Lowest</th><th>Pass</th></tr></thead><tbody id="msfoot"></tbody></table></div>'+
+      '<button class="mk-fab" id="mkfab"></button>';
     /* submit panel */
     const R=D.readiness,sb=D.submission;
     const ck=(ok,t)=>'<div class="chk '+(ok?'ok':'no')+'"><span>'+(ok?'&#10004;':'&#10006;')+'</span>'+t+'</div>';
@@ -980,30 +1057,35 @@ async function pageSMarks(){
     document.getElementById('msub').onchange=e=>{if(!guard()){e.target.value=msState.subject;return;}msState.subject=parseInt(e.target.value);msState.edits={};pageSMarks();};
     document.getElementById('msx').onclick=()=>{msState.extra=!msState.extra;pageSMarks();};
     const sq=document.getElementById('msq');sq.oninput=()=>{msState.q=sq.value;clearTimeout(window._msqt);window._msqt=setTimeout(()=>{pageSMarks().then(()=>{const n=document.getElementById('msq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}});},350);};
-    const inputs=[...document.querySelectorAll('.mg input.mc')];
+    const inputs=[...document.querySelectorAll('.mk input.mc')];
     const stats=()=>{
-      const foot=document.getElementById('msfoot');if(!foot)return;
-      const cells=shown.map(a=>{const i=A.indexOf(a);let vals=D.students.map(s=>{const v=msVal(D,a.key,s);return nz(v)?null:Number(v);}).filter(v=>v!==null&&!isNaN(v));
-        if(!vals.length)return ['-','-','-','-'];const avg=vals.reduce((x,y)=>x+y,0)/vals.length;const pass=a.key.startsWith('Internal')?Math.round(vals.filter(v=>v>=D.cfg.cia_pass).length/vals.length*100)+'%':'-';
-        return [(Math.round(avg*10)/10),Math.max(...vals),Math.min(...vals),pass];});
-      foot.innerHTML=['Average','Highest','Lowest','Pass %'].map((l,r)=>'<tr><td class="nm">'+l+'</td>'+cells.map(c=>'<td>'+c[r]+'</td>').join('')+'<td></td><td></td></tr>').join('');
+      const foot=document.getElementById('msfoot');
+      shown.forEach(a=>{const i=A.indexOf(a),c=document.getElementById('chip'+i);if(!c)return;const n=filled(a),tot=D.students.length||1;c.querySelector('.cn').textContent=n;c.querySelector('u').style.width=Math.round(n/tot*100)+'%';});
+      const nd=A.reduce((t,a)=>t+(S[a.key].status!=='locked'?Object.keys(msState.edits[a.key]||{}).length:0),0);
+      const fab=document.getElementById('mkfab');if(fab){fab.textContent='Save draft ('+nd+')';fab.classList.toggle('show',nd>0);}
+      if(!foot)return;
+      foot.innerHTML=shown.map(a=>{let vals=D.students.map(s=>{const v=msVal(D,a.key,s);return nz(v)?null:Number(v);}).filter(v=>v!==null&&!isNaN(v));
+        if(!vals.length)return '<tr><td>'+a.short+'</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>';const avg=vals.reduce((x,y)=>x+y,0)/vals.length;const pass=a.key.startsWith('Internal')?Math.round(vals.filter(v=>v>=D.cfg.cia_pass).length/vals.length*100)+'%':'-';
+        return '<tr><td>'+a.short+'</td><td>'+(Math.round(avg*10)/10)+'</td><td>'+Math.max(...vals)+'</td><td>'+Math.min(...vals)+'</td><td>'+pass+'</td></tr>';}).join('');
     };
     const paint=(inp)=>{const a=A[+inp.dataset.i];const mx=a.max!==null?a.max:(Number((document.getElementById('mx_'+a.key.replace(/\W/g,''))||{}).value)||200);const v=inp.value;inp.classList.toggle('bad',v!==''&&(isNaN(Number(v))||Number(v)<0||Number(v)>mx));inp.classList.toggle('dirty',(msState.edits[a.key]||{})[inp.dataset.sid]!==undefined);};
     const setv=(inp,v)=>{const a=A[+inp.dataset.i];if(inp.value!==v)inp.value=v;(msState.edits[a.key]=msState.edits[a.key]||{})[inp.dataset.sid]=v;paint(inp);};
-    inputs.forEach(inp=>{paint(inp);
+    inputs.forEach(inp=>{paint(inp);inp.onfocus=()=>{try{inp.select();}catch(e){}};
       inp.oninput=()=>{setv(inp,inp.value.replace(/[^0-9.]/g,''));stats();};
       inp.onkeydown=e=>{if(e.key==='Enter'||e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const same=inputs.filter(x=>x.dataset.i===inp.dataset.i);const p=same.indexOf(inp);const n=same[p+(e.key==='ArrowUp'?-1:1)];if(n){n.focus();n.select();}}};
       inp.onpaste=e=>{const t=(e.clipboardData||window.clipboardData).getData('text');if(/[\n\t]/.test(t.trim())){e.preventDefault();const same=inputs.filter(x=>x.dataset.i===inp.dataset.i);let p=same.indexOf(inp);t.trim().split(/\r?\n/).forEach(line=>{const v=line.split('\t')[0].trim().replace(/[^0-9.]/g,'');if(same[p]){setv(same[p],v);p++;}});stats();}};
     });
     stats();
-    const mgt=document.querySelector('table.mg');if(mgt){const r1=mgt.querySelector('thead tr');if(r1)mgt.style.setProperty('--h1',r1.getBoundingClientRect().height+'px');}
+    const hdE=document.querySelector('.hd'),brE=document.getElementById('mkbar');if(hdE)$app.style.setProperty('--hdh',hdE.offsetHeight+'px');if(brE)$app.style.setProperty('--barh',brE.offsetHeight+'px');
+    if(y0)requestAnimationFrame(()=>window.scrollTo(0,y0));
     const doSave=async(i,action)=>{
       const a=A[i];const body={subject_id:msState.subject,assessment:a.key,action,records:D.students.map(s=>({student_id:s.student_id,marks:msVal(D,a.key,s)}))};
       if(a.max===null)body.max_marks=Number((document.getElementById('mx_'+a.key.replace(/\W/g,''))||{}).value);
       try{const r=await api('admin/marksheet',{method:'POST',body});delete msState.edits[a.key];closeSheet();await pageSMarks();okm(action==='lock'?a.short+' saved and locked ('+r.saved+' marks)':a.short+' draft saved ('+r.saved+' marks)');}
       catch(e){closeSheet();errm(e.message);}
     };
-    document.querySelectorAll('.mbtn').forEach(b=>b.onclick=async()=>{
+    const onAct=async(b)=>{
+      window._msKeep=window.scrollY;
       const i=+b.dataset.i,a=A[i],act=b.dataset.act;
       if(act==='draft')return doSave(i,'draft');
       if(act==='lock'){
@@ -1019,7 +1101,15 @@ async function pageSMarks(){
         document.getElementById('shyes').onclick=async()=>{try{await api('admin/sheet-access',{method:'POST',body:{subject_id:msState.subject,assessment:a.key,action:'request',reason:document.getElementById('shreason').value}});closeSheet();await pageSMarks();okm('Request sent to the admin for '+a.short);}catch(e){document.getElementById('sherr').innerHTML='<div class="err" style="margin-top:8px">'+esc(e.message)+'</div>';}};return;
       }
       try{const r=await api('admin/sheet-access',{method:'POST',body:{subject_id:msState.subject,assessment:a.key,action:act==='grant'?'grant':'relock'}});await pageSMarks();okm(act==='grant'?a.short+' unlocked for editing.'+(r.reopened?' The final result was withdrawn until staff submit again.':''):a.short+' locked again');}catch(e){errm(e.message);}
-    });
+    };
+    const colSheet=(i)=>{const a=A[i],st=S[a.key].status,req=!!S[a.key].request;const n=filled(a),tot=D.students.length;
+      let b='';if(st==='open')b='<button class="btn sact" data-act="draft" data-i="'+i+'">Save draft</button><button class="btn sact" data-act="lock" data-i="'+i+'">Lock column</button>';
+      else if(st==='unlocked')b='<button class="btn sact" data-act="lock" data-i="'+i+'">Save &amp; Lock</button>'+(admin?'<button class="btn ghost sact" data-act="relock" data-i="'+i+'">Cancel edit access</button>':'');
+      else b=admin?'<button class="btn sact" data-act="grant" data-i="'+i+'">Unlock for editing</button>':(req?'<div class="muted">Edit request already sent. Waiting for the admin.</div>':'<button class="btn sact" data-act="request" data-i="'+i+'">Request edit access</button>');
+      openSheet('<h3 style="margin:4px 0 4px">'+esc(a.short)+' &middot; '+esc(sub.name)+'</h3><div>'+msPill(st,req)+' <span class="muted">'+n+' of '+tot+' marks filled</span></div><div class="mk-sheetbtns">'+b+'<button class="btn ghost" id="shcl">Close</button></div>');
+      $sheet.querySelectorAll('.sact').forEach(x=>x.onclick=()=>onAct(x));document.getElementById('shcl').onclick=closeSheet;};
+    document.querySelectorAll('[data-chip]').forEach(c=>c.onclick=()=>colSheet(+c.dataset.chip));
+    const fabE=document.getElementById('mkfab');if(fabE)fabE.onclick=async()=>{window._msKeep=window.scrollY;const cols=A.map((a,i)=>i).filter(i=>S[A[i].key].status==='open'&&Object.keys(msState.edits[A[i].key]||{}).length);if(!cols.length)return errm('Only open columns can be saved as a draft. For an unlocked column use Save & Lock.');fabE.disabled=true;let tot=0;try{for(const i of cols){const a=A[i];const body={subject_id:msState.subject,assessment:a.key,action:'draft',records:D.students.map(s=>({student_id:s.student_id,marks:msVal(D,a.key,s)}))};if(a.max===null)body.max_marks=Number((document.getElementById('mx_'+a.key.replace(/\W/g,''))||{}).value);const r=await api('admin/marksheet',{method:'POST',body});delete msState.edits[a.key];tot+=r.saved||0;}await pageSMarks();okm('Draft saved ('+tot+' marks).');}catch(e){fabE.disabled=false;errm(e.message);}};
     const sbn=document.getElementById('mssubmit');
     if(sbn)sbn.onclick=async()=>{const m=document.getElementById('mssm');try{sbn.disabled=true;await api('admin/subject-submit',{method:'POST',body:{subject_id:msState.subject,action:'submit',confirm_attendance:document.getElementById('msatt').checked}});await pageSMarks();okm('Submitted. Final result generated for '+sub.name+'.');}catch(e){sbn.disabled=!R.ready;m.innerHTML='<div class="err" style="margin-top:8px">'+esc(e.message)+'</div>';}};
     const rb=document.getElementById('msreopen');
@@ -1028,6 +1118,11 @@ async function pageSMarks(){
 }
 /* ===== consolidated view (admin) ===== */
 let csState={cls:0,tab:'status',subject:0};
+function mkResp(){
+  const hdE=document.querySelector('.hd');if(hdE)$app.style.setProperty('--hdh',hdE.offsetHeight+'px');
+  document.querySelectorAll('table.rt').forEach(t=>{const hs=[...t.querySelectorAll('thead th')].map(h=>((h.childNodes[0]&&h.childNodes[0].textContent)||'').replace(/\s+/g,' ').trim());
+    t.querySelectorAll('tbody tr').forEach(r=>[...r.children].forEach((td,i)=>{if(!td.classList.contains('nm')&&!td.hasAttribute('data-label'))td.setAttribute('data-label',hs[i]||'');}));});
+}
 async function pageConsol(){
   loading();$app.classList.add('wide');
   try{
@@ -1046,18 +1141,18 @@ async function pageConsol(){
     let tbl='';
     if(!D.subjects.length)tbl='<div class="empty">No subjects in this class.</div>';
     else if(csState.tab==='status'){
-      tbl='<div class="tblwrap"><table class="mg"><thead><tr><th class="nm">Subject</th>'+A.map(a=>'<th>'+a.short+'</th>').join('')+'<th>Result</th></tr></thead><tbody>'+D.subjects.map(s=>'<tr><td class="nm"><b>'+esc(s.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(s.code)+'</span></td>'+A.map(a=>'<td>'+(s.sheets[a.key].requested?'<span class="pill warn">Requested</span>':s.sheets[a.key].status==='locked'?'<span class="pill ok">Locked</span>':s.sheets[a.key].status==='unlocked'?'<span class="pill info">Edit access</span>':'<span class="pill grey">Open</span>')+'</td>').join('')+'<td>'+(s.submitted?'<span class="pill ok">Generated</span>':'<span class="pill grey">Waiting</span>')+'</td></tr>').join('')+'</tbody></table></div>';
+      tbl='<div class="tblwrap rt"><table class="mg rt"><thead><tr><th class="nm">Subject</th>'+A.map(a=>'<th>'+a.short+'</th>').join('')+'<th>Result</th></tr></thead><tbody>'+D.subjects.map(s=>'<tr><td class="nm"><b>'+esc(s.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(s.code)+'</span></td>'+A.map(a=>'<td>'+(s.sheets[a.key].requested?'<span class="pill warn">Requested</span>':s.sheets[a.key].status==='locked'?'<span class="pill ok">Locked</span>':s.sheets[a.key].status==='unlocked'?'<span class="pill info">Edit access</span>':'<span class="pill grey">Open</span>')+'</td>').join('')+'<td>'+(s.submitted?'<span class="pill ok">Generated</span>':'<span class="pill grey">Waiting</span>')+'</td></tr>').join('')+'</tbody></table></div>';
     } else if(csState.tab==='marks'){
       const s=D.subjects.find(x=>x.id===csState.subject);
-      tbl='<label style="margin-top:0">Subject</label><select id="csub">'+D.subjects.map(x=>'<option value="'+x.id+'"'+(x.id===csState.subject?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select><div class="tblwrap" style="margin-top:10px"><table class="mg"><thead><tr><th class="nm">Student</th>'+A.filter(a=>a.core).map(a=>'<th>'+a.short+'<br><span class="mx">'+(s.sheets[a.key].status==='locked'?'&#128274;':s.sheets[a.key].status==='unlocked'?'&#128275;':'&#9998;')+' / '+a.max+'</span></th>').join('')+'<th>Att %</th><th>Internal<br><span class="mx">/ 25</span></th><th>Result</th></tr></thead><tbody>'+
+      tbl='<label style="margin-top:0">Subject</label><select id="csub">'+D.subjects.map(x=>'<option value="'+x.id+'"'+(x.id===csState.subject?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select><div class="tblwrap rt" style="margin-top:10px"><table class="mg rt"><thead><tr><th class="nm">Student</th>'+A.filter(a=>a.core).map(a=>'<th>'+a.short+'<br><span class="mx">'+(s.sheets[a.key].status==='locked'?'&#128274;':s.sheets[a.key].status==='unlocked'?'&#128275;':'&#9998;')+' / '+a.max+'</span></th>').join('')+'<th>Att %</th><th>Internal<br><span class="mx">/ 25</span></th><th>Result</th></tr></thead><tbody>'+
         D.students.map(st=>{const p=st.per[s.id];return '<tr><td class="nm"><b>'+esc(st.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(st.reg_no)+'</span></td>'+A.filter(a=>a.core).map(a=>{const v=p.marks[a.key];return '<td class="'+(a.key.startsWith('Internal')&&v!==undefined&&v<cfg.cia_pass?'failc':'')+'">'+(v===undefined?'-':v)+'</td>';}).join('')+'<td>'+cellP(pct(p.att))+'</td><td><b>'+(p.internal===null?'-':p.internal.toFixed(2))+'</b></td><td>'+(s.submitted?(p.final!==null&&p.final>=cfg.internal_pass?'<span class="pill ok">Internal pass</span>':'<span class="pill bad">Below pass</span>'):'<span class="pill grey">Waiting</span>')+'</td></tr>';}).join('')+'</tbody></table></div>';
     } else if(csState.tab==='att'){
-      tbl='<div class="tblwrap"><table class="mg"><thead><tr><th class="nm">Student</th>'+D.subjects.map(s=>'<th>'+esc(s.code)+'<br><span class="mx">'+esc(s.name.slice(0,14))+'</span></th>').join('')+'<th>Overall</th></tr></thead><tbody>'+D.students.map(st=>'<tr><td class="nm"><b>'+esc(st.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(st.reg_no)+'</span></td>'+D.subjects.map(s=>'<td>'+cellP(pct(st.per[s.id].att))+'</td>').join('')+'<td><b>'+cellP(st.attPct)+'</b></td></tr>').join('')+'</tbody></table></div><div class="muted" style="margin-top:8px">Red means below 75%.</div>';
+      tbl='<div class="tblwrap rt"><table class="mg rt"><thead><tr><th class="nm">Student</th>'+D.subjects.map(s=>'<th>'+esc(s.code)+'<br><span class="mx">'+esc(s.name.slice(0,14))+'</span></th>').join('')+'<th>Overall</th></tr></thead><tbody>'+D.students.map(st=>'<tr><td class="nm"><b>'+esc(st.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(st.reg_no)+'</span></td>'+D.subjects.map(s=>'<td>'+cellP(pct(st.per[s.id].att))+'</td>').join('')+'<td><b>'+cellP(st.attPct)+'</b></td></tr>').join('')+'</tbody></table></div><div class="muted" style="margin-top:8px">Red means below 75%.</div>';
     } else {
-      tbl='<div class="tblwrap"><table class="mg"><thead><tr><th class="nm">Student</th>'+D.subjects.map(s=>'<th>'+esc(s.code)+'<br><span class="mx">'+(s.submitted?'/ 25':'waiting')+'</span></th>').join('')+'</tr></thead><tbody>'+D.students.map(st=>'<tr><td class="nm"><b>'+esc(st.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(st.reg_no)+'</span></td>'+D.subjects.map(s=>{const f=st.per[s.id].final;return '<td>'+(f===null?'-':'<span class="'+(f<cfg.internal_pass?'failc':'')+'">'+f.toFixed(2)+'</span>')+'</td>';}).join('')+'</tr>').join('')+'</tbody></table></div><div class="muted" style="margin-top:8px">Internal total out of 25. A subject shows numbers only after staff submit it.</div>';
+      tbl='<div class="tblwrap rt"><table class="mg rt"><thead><tr><th class="nm">Student</th>'+D.subjects.map(s=>'<th>'+esc(s.code)+'<br><span class="mx">'+(s.submitted?'/ 25':'waiting')+'</span></th>').join('')+'</tr></thead><tbody>'+D.students.map(st=>'<tr><td class="nm"><b>'+esc(st.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(st.reg_no)+'</span></td>'+D.subjects.map(s=>{const f=st.per[s.id].final;return '<td>'+(f===null?'-':'<span class="'+(f<cfg.internal_pass?'failc':'')+'">'+f.toFixed(2)+'</span>')+'</td>';}).join('')+'</tr>').join('')+'</tbody></table></div><div class="muted" style="margin-top:8px">Internal total out of 25. A subject shows numbers only after staff submit it.</div>';
     }
     html+='<div class="card">'+tbl+'</div>';
-    $app.innerHTML=html+bnavFor('more');
+    $app.innerHTML=html+bnavFor('more');mkResp();
     document.getElementById('ccl').onchange=e=>{csState.cls=parseInt(e.target.value);csState.subject=0;pageConsol();};
     document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{csState.tab=b.dataset.tab;pageConsol();});
     const cs=document.getElementById('csub');if(cs)cs.onchange=e=>{csState.subject=parseInt(e.target.value);pageConsol();};
@@ -1076,10 +1171,11 @@ async function pageApprovals(){
     const d=await api('admin/approvals');
     let html=hd('Edit Requests','Marks columns waiting for you');
     html+='<div id="apmsg"></div>';
-    html+='<div class="card"><h3>Waiting for approval ('+d.pending.length+')</h3>'+(d.pending.length?d.pending.map((p,i)=>'<div class="aprow"><div><b>'+esc(p.subject)+' &middot; '+esc(p.assessment)+'</b><div class="muted">'+esc(p.class_name)+' &middot; '+esc(p.requested_by||'Staff')+' &middot; '+esc(fmtDT(p.at))+'</div><div style="margin-top:4px">&ldquo;'+esc(p.reason)+'&rdquo;</div></div><div class="row" style="gap:8px"><button class="btn sm" data-ap="grant" data-i="'+i+'">Give access</button><button class="btn sm ghost" data-ap="deny" data-i="'+i+'">Deny</button></div></div>').join(''):'<div class="empty">No pending requests.</div>')+'</div>';
-    html+='<div class="card"><h3>Open for editing now ('+d.unlocked.length+')</h3>'+(d.unlocked.length?d.unlocked.map((p,i)=>'<div class="aprow"><div><b>'+esc(p.subject)+' &middot; '+esc(p.assessment)+'</b><div class="muted">'+esc(p.class_name)+' &middot; since '+esc(fmtDT(p.at))+'</div></div><button class="btn sm ghost" data-ap="relock" data-j="'+i+'">Lock again</button></div>').join(''):'<div class="empty">Nothing is open.</div>')+'</div>';
-    html+='<div class="card"><h3>Recent activity</h3>'+(d.log.length?d.log.map(l=>'<div class="aprow" style="padding:8px 0"><div><b style="font-size:13px">'+esc(l.action)+'</b><div class="muted">'+esc(l.subject||'')+(l.assessment&&l.assessment!=='-'?' &middot; '+esc(l.assessment):'')+' &middot; '+esc(l.by_name||'')+'<br>'+esc(fmtDT(l.at))+(l.note?' &middot; '+esc(l.note):'')+'</div></div></div>').join(''):'<div class="empty">No activity yet.</div>')+'</div>';
-    $app.innerHTML=html+bnavFor('more');
+    const T=(head,body)=>'<div class="tblwrap rt"><table class="mg rt"><thead><tr>'+head.map((h,k)=>'<th'+(k===0?' class="nm"':'')+'>'+h+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>';
+    html+='<div class="card"><h3>Waiting for approval ('+d.pending.length+')</h3>'+(d.pending.length?T(['Subject / Column','Class','Requested by','Requested on','Reason',''],d.pending.map((p,i)=>'<tr><td class="nm"><b>'+esc(p.subject)+'</b><br><span class="muted" style="font-size:12px">'+esc(p.assessment)+'</span></td><td>'+esc(p.class_name)+'</td><td>'+esc(p.requested_by||'Staff')+'</td><td>'+esc(fmtDT(p.at))+'</td><td class="long" style="text-align:left">&ldquo;'+esc(p.reason)+'&rdquo;</td><td class="act"><button class="btn sm" data-ap="grant" data-i="'+i+'">Give access</button> <button class="btn sm ghost" data-ap="deny" data-i="'+i+'">Deny</button></td></tr>').join('')):'<div class="empty">No pending requests.</div>')+'</div>';
+    html+='<div class="card"><h3>Open for editing now ('+d.unlocked.length+')</h3>'+(d.unlocked.length?T(['Subject / Column','Class','Open since',''],d.unlocked.map((p,i)=>'<tr><td class="nm"><b>'+esc(p.subject)+'</b><br><span class="muted" style="font-size:12px">'+esc(p.assessment)+'</span></td><td>'+esc(p.class_name)+'</td><td>'+esc(fmtDT(p.at))+'</td><td class="act"><button class="btn sm ghost" data-ap="relock" data-j="'+i+'">Lock again</button></td></tr>').join('')):'<div class="empty">Nothing is open.</div>')+'</div>';
+    html+='<div class="card"><h3>Recent activity</h3>'+(d.log.length?T(['Action','Subject / Column','By','When','Note'],d.log.map(l=>'<tr><td class="nm"><b>'+esc(l.action)+'</b></td><td>'+esc(l.subject||'-')+(l.assessment&&l.assessment!=='-'?' &middot; '+esc(l.assessment):'')+'</td><td>'+esc(l.by_name||'-')+'</td><td>'+esc(fmtDT(l.at))+'</td><td>'+esc(l.note||'-')+'</td></tr>').join('')):'<div class="empty">No activity yet.</div>')+'</div>';
+    $app.innerHTML=html+bnavFor('more');mkResp();
     document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=async()=>{
       const ap=b.dataset.ap,row=ap==='relock'?d.unlocked[+b.dataset.j]:d.pending[+b.dataset.i];b.disabled=true;
       try{const r=await api('admin/sheet-access',{method:'POST',body:{subject_id:row.subject_id,assessment:row.assessment,action:ap}});await pageApprovals();document.getElementById('apmsg').innerHTML='<div class="ok" style="margin:12px 14px">'+(ap==='grant'?'Access given for '+esc(row.assessment)+'.'+(r.reopened?' Final result withdrawn until staff submit again.':''):ap==='deny'?'Request denied.':'Locked again.')+'</div>';}
@@ -1820,3 +1916,4 @@ route();
 </script>
 </body>
 </html>
+
