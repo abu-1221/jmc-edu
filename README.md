@@ -15,6 +15,12 @@ Live: https://edutrack-two-mauve.vercel.app/
 
 Recovered production deployment: dpl_8z339j9z54C3p7aNArCZ2todvW7v.
 
-## Repository safety and scope
+Direct APK download: https://edutrack-two-mauve.vercel.app/JMC-EDU.apk
+The hosted APK is byte-identical to the finalized JMC-EDU-v2.0.apk in the APK folder (com.jmc.edu, version 2.0, versionCode 4). The static download and attachment/MIME headers were added on 1 Oct 2026 without changing the frontend or API.
 
-This private repository preserves the deployed web source, including its demo login credentials and default demo passwords. Those are demonstration accounts, not deployment secrets. DATABASE_URL and JWT_SECRET must be configured outside Git. No .env, database records, tokens, or Android signing material are included. This is a source backup only; creating this repository does not deploy or change the live application.
+## v18 - Marks sheet, locking and consolidated view
+- Per-column Save and Lock for CA1, CA2, Assignments, Library (practical and model optional). Locked columns need an admin grant to edit.
+- Final result is generated only after the core columns are locked, attendance is complete and staff submit.
+- Admin pages: Approvals (requests, open edit windows, log) and Consolidated (status, marks, attendance, final) with .xlsx download.
+- Migration v18 in api/index.js is additive and idempotent; existing marks are auto-locked so nothing disappears.
+- Tests (not shipped to production): test/*.cjs run on embedded Postgres (needs @electric-sql/pglite, exceljs, puppeteer-core installed locally).

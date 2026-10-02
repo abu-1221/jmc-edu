@@ -61,35 +61,194 @@ function readBody(req) {
     req.on('error', () => resolve({}));
   });
 }
+/* ---------- v18: marks workflow (lock / unlock / submit) ---------- */
+const ASSESS = [
+  { key: 'Internal Assessment 1', short: 'CIA-1', max: 75, core: true },
+  { key: 'Internal Assessment 2', short: 'CIA-2', max: 75, core: true },
+  { key: 'Assignment 1', short: 'Assign-1', max: 3, core: true },
+  { key: 'Assignment 2', short: 'Assign-2', max: 3, core: true },
+  { key: 'Library', short: 'Library', max: 1, core: true },
+  { key: 'Practical', short: 'Practical', max: null, core: false },
+  { key: 'Model Exam', short: 'Model', max: null, core: false }
+];
+const ASSESS_KEYS = ASSESS.map(a => a.key);
+const CORE_KEYS = ASSESS.filter(a => a.core).map(a => a.key);
+async function v18(sql) {
+  if (global._v18) return global._v18;
+  global._v18 = (async () => {
+    await sql`CREATE TABLE IF NOT EXISTS mark_sheets (subject_id INT NOT NULL REFERENCES subjects(id) ON DELETE CASCADE, assessment VARCHAR(40) NOT NULL, status TEXT NOT NULL DEFAULT 'open', max_marks INT, locked_by INT, locked_at TIMESTAMPTZ, request_reason TEXT, requested_by INT, requested_at TIMESTAMPTZ, granted_by INT, granted_at TIMESTAMPTZ, note TEXT, PRIMARY KEY (subject_id, assessment))`;
+    await sql`CREATE TABLE IF NOT EXISTS mark_sheet_log (id SERIAL PRIMARY KEY, subject_id INT, assessment VARCHAR(40), action TEXT NOT NULL, by_user INT, note TEXT, at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+    await sql`CREATE TABLE IF NOT EXISTS subject_submissions (subject_id INT PRIMARY KEY REFERENCES subjects(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'open', submitted_by INT, submitted_at TIMESTAMPTZ, att_snapshot JSONB, note TEXT)`;
+    await sql`CREATE TABLE IF NOT EXISTS app_meta (k TEXT PRIMARY KEY, v TEXT)`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_msl_subject ON mark_sheet_log(subject_id, at DESC)`;
+    const done = await sql`SELECT 1 FROM app_meta WHERE k='v18_backfill'`;
+    if (!done.length) {
+      /* keep every mark that already exists visible: existing sheets become locked, complete subjects become submitted */
+      await sql`INSERT INTO mark_sheets(subject_id,assessment,status,max_marks,locked_at,note) SELECT subject_id,assessment,'locked',MAX(max_marks),now(),'Existing marks locked when the new marks workflow started' FROM marks WHERE subject_id IS NOT NULL GROUP BY subject_id,assessment ON CONFLICT (subject_id,assessment) DO NOTHING`;
+      await sql`INSERT INTO subject_submissions(subject_id,status,submitted_at,note) SELECT sb.id,'submitted',now(),'Existing complete subject marked submitted when the new marks workflow started' FROM subjects sb WHERE (SELECT COUNT(*) FROM students st WHERE st.class_id=sb.class_id) > 0 AND NOT EXISTS (SELECT 1 FROM (VALUES ('Internal Assessment 1'),('Internal Assessment 2'),('Assignment 1'),('Assignment 2'),('Library')) AS k(a) WHERE (SELECT COUNT(*) FROM marks m JOIN students st ON st.id=m.student_id WHERE m.subject_id=sb.id AND m.assessment=k.a AND st.class_id=sb.class_id) < (SELECT COUNT(*) FROM students st2 WHERE st2.class_id=sb.class_id)) ON CONFLICT (subject_id) DO NOTHING`;
+      await sql`INSERT INTO app_meta(k,v) VALUES('v18_backfill',now()::text) ON CONFLICT (k) DO NOTHING`;
+    }
+  })().catch(e => { global._v18 = null; throw e; });
+  return global._v18;
+}
+function r2(x) { return Math.round(x * 100) / 100; }
+/* one place for the internal-mark maths (used by student results, staff preview, consolidated view) */
+function scoreSubject(cfg, mm, aa) {
+  const cia1 = mm['Internal Assessment 1'], cia2 = mm['Internal Assessment 2'];
+  const ciaComplete = !!(cia1 && cia2 && cia1.max === cfg.cia_raw_max && cia2.max === cfg.cia_raw_max);
+  const ciaScore = ciaComplete ? r2((cia1.score / cia1.max + cia2.score / cia2.max) * (cfg.cia_weight / 2)) : null;
+  const ciaPass1 = cia1 ? (cia1.max === cfg.cia_raw_max ? cia1.score >= cfg.cia_pass : null) : null;
+  const ciaPass2 = cia2 ? (cia2.max === cfg.cia_raw_max ? cia2.score >= cfg.cia_pass : null) : null;
+  const as1 = mm['Assignment 1'], as2 = mm['Assignment 2'];
+  const assignmentsComplete = !!(as1 && as2 && as1.max === 3 && as2.max === 3);
+  const assignmentScore = assignmentsComplete ? ((as1.score / as1.max + as2.score / as2.max) / 2) * cfg.assignment_weight : null;
+  const attendanceScore = aa && aa.total ? r2((aa.present / aa.total) * cfg.attendance_weight) : null;
+  const lib = mm['Library'];
+  const libraryScore = lib && lib.max === 1 ? r2((lib.score / lib.max) * cfg.library_weight) : null;
+  const internal = ciaScore !== null && assignmentScore !== null && attendanceScore !== null && libraryScore !== null ? r2(ciaScore + assignmentScore + attendanceScore + libraryScore) : null;
+  return { ciaScore, ciaPass1, ciaPass2, assignmentScore, attendanceScore, libraryScore, internal };
+}
+/* ---------- minimal .xlsx writer (no extra package, free) ---------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(buf) { let c = 0xFFFFFFFF; for (let i = 0; i < buf.length; i++) c = CRC_T[(c ^ buf[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipFiles(files) {
+  const zlib = require('zlib'); const parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const name = Buffer.from(f.name), raw = Buffer.from(f.data), comp = zlib.deflateRawSync(raw), crc = crc32(raw);
+    const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6); h.writeUInt16LE(8, 8); h.writeUInt16LE(0, 10); h.writeUInt16LE(0x21, 12);
+    h.writeUInt32LE(crc, 14); h.writeUInt32LE(comp.length, 18); h.writeUInt32LE(raw.length, 22); h.writeUInt16LE(name.length, 26); h.writeUInt16LE(0, 28);
+    parts.push(h, name, comp);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(8, 10); c.writeUInt16LE(0, 12); c.writeUInt16LE(0x21, 14);
+    c.writeUInt32LE(crc, 16); c.writeUInt32LE(comp.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(name.length, 28); c.writeUInt32LE(off, 42);
+    central.push(c, name); off += 30 + name.length + comp.length;
+  }
+  const cd = Buffer.concat(central), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+  return Buffer.concat([...parts, cd, end]);
+}
+const xe = (s) => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function colName(i) { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+/* sheets: [{name, rows:[[cell,...]], widths:[..], headerRow:n(0-based, styled), titleRows:[0..]}] */
+function makeXlsx(sheets) {
+  const used = new Set();
+  const names = sheets.map((s, i) => { let n = String(s.name || 'Sheet' + (i + 1)).replace(/[\[\]:*?\/\\]/g, ' ').trim().slice(0, 31) || 'Sheet' + (i + 1); while (used.has(n.toLowerCase())) n = n.slice(0, 28) + '_' + i; used.add(n.toLowerCase()); return n; });
+  const sheetXml = sheets.map(s => {
+    const cols = (s.widths || []).map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('');
+    const rows = s.rows.map((row, r) => {
+      const style = (s.titleRows || []).includes(r) ? 2 : r === s.headerRow ? 1 : 0;
+      const cells = row.map((v, c) => {
+        if (v === null || v === undefined || v === '') return style ? '<c r="' + colName(c) + (r + 1) + '" s="' + style + '"/>' : '';
+        const ref = colName(c) + (r + 1);
+        if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"' + (style ? ' s="' + style + '"' : '') + '><v>' + v + '</v></c>';
+        return '<c r="' + ref + '" t="inlineStr"' + (style ? ' s="' + style + '"' : '') + '><is><t xml:space="preserve">' + xe(v) + '</t></is></c>';
+      }).join('');
+      return '<row r="' + (r + 1) + '">' + cells + '</row>';
+    }).join('');
+    const pane = s.headerRow !== undefined && s.headerRow !== null ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + (s.headerRow + 1) + '" topLeftCell="A' + (s.headerRow + 2) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : '';
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' + pane + (cols ? '<cols>' + cols + '</cols>' : '') + '<sheetData>' + rows + '</sheetData></worksheet>';
+  });
+  const files = [
+    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + sheets.map((s, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>' },
+    { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + names.map((n, i) => '<sheet name="' + xe(n) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>' },
+    { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map((s, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { name: 'xl/styles.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF5B5BD6"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>' }
+  ];
+  sheetXml.forEach((x, i) => files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: x }));
+  return zipFiles(files);
+}
+const FULL_DATE = (d) => new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
 async function computeInternal(sql,sid,cid){
-  const [subs,marks,att,results,cfgRows]=await Promise.all([
+  const [subs,marks,att,results,cfgRows,sheets,subm]=await Promise.all([
     sql`SELECT id,name,code FROM subjects WHERE class_id=${cid} ORDER BY name`,
     sql`SELECT subject_id,assessment,marks_obtained,max_marks FROM marks WHERE student_id=${sid}`,
     sql`SELECT subject_id,COUNT(*) FILTER(WHERE status='present')::int AS present,COUNT(*)::int AS total FROM attendance WHERE student_id=${sid} GROUP BY subject_id`,
     sql`SELECT subject_id,external_marks,published FROM semester_results WHERE student_id=${sid}`,
-    sql`SELECT key,value FROM app_settings WHERE key IN ('cia_weight','assignment_weight','attendance_weight','library_weight','cia_raw_max','cia_pass','internal_pass','external_pass','external_max')`
+    sql`SELECT key,value FROM app_settings WHERE key IN ('cia_weight','assignment_weight','attendance_weight','library_weight','cia_raw_max','cia_pass','internal_pass','external_pass','external_max')`,
+    sql`SELECT subject_id,assessment,status FROM mark_sheets WHERE subject_id IN (SELECT id FROM subjects WHERE class_id=${cid})`,
+    sql`SELECT subject_id,status,att_snapshot FROM subject_submissions WHERE subject_id IN (SELECT id FROM subjects WHERE class_id=${cid})`
   ]);
   const cfg=Object.fromEntries(cfgRows.map(r=>[r.key,Number(r.value)]));
   const bySub=subs.map(s=>{
-    const mm=Object.fromEntries(marks.filter(m=>m.subject_id===s.id).map(m=>[m.assessment,{score:Number(m.marks_obtained),max:m.max_marks}]));
-    const aa=att.find(a=>a.subject_id===s.id)||{present:0,total:0};
+    /* a student only sees marks from sheets staff have saved and locked */
+    const visible=new Set(sheets.filter(x=>x.subject_id===s.id&&(x.status==='locked'||x.status==='unlocked')).map(x=>x.assessment));
+    const mm=Object.fromEntries(marks.filter(m=>m.subject_id===s.id&&visible.has(m.assessment)).map(m=>[m.assessment,{score:Number(m.marks_obtained),max:m.max_marks}]));
+    const sm=subm.find(x=>x.subject_id===s.id);
+    const submitted=!!(sm&&sm.status==='submitted');
+    let aa=att.find(a=>a.subject_id===s.id)||{present:0,total:0};
+    if(submitted&&sm.att_snapshot&&sm.att_snapshot[String(sid)])aa=sm.att_snapshot[String(sid)];
     const rr=results.find(r=>r.subject_id===s.id);
-    const cia1=mm['Internal Assessment 1'],cia2=mm['Internal Assessment 2'];
-    const ciaComplete=!!(cia1&&cia2&&cia1.max===cfg.cia_raw_max&&cia2.max===cfg.cia_raw_max);
-    const ciaScore=ciaComplete?Math.round((cia1.score/cia1.max+cia2.score/cia2.max)*(cfg.cia_weight/2)*100)/100:null;
-    const ciaPass1=cia1?(cia1.max===cfg.cia_raw_max?cia1.score>=cfg.cia_pass:null):null,ciaPass2=cia2?(cia2.max===cfg.cia_raw_max?cia2.score>=cfg.cia_pass:null):null;
-    const as1=mm['Assignment 1'],as2=mm['Assignment 2'];
-    const assignmentsComplete=!!(as1&&as2&&as1.max===3&&as2.max===3);
-    const assignmentScore=assignmentsComplete?((as1.score/as1.max+as2.score/as2.max)/2)*cfg.assignment_weight:null;
-    const attendanceScore=aa.total?Math.round((aa.present/aa.total)*cfg.attendance_weight*100)/100:null;
-    const lib=mm['Library'];const libraryScore=lib&&lib.max===1?Math.round((lib.score/lib.max)*cfg.library_weight*100)/100:null;
-    const internal=ciaScore!==null&&assignmentScore!==null&&attendanceScore!==null&&libraryScore!==null?
-      Math.round((ciaScore+assignmentScore+attendanceScore+libraryScore)*100)/100:null;
+    const sc=scoreSubject(cfg,mm,aa);
+    /* final result is generated only after staff submit the subject */
+    const attendanceScore=submitted?sc.attendanceScore:null;
+    const internal=submitted?sc.internal:null;
     const external=rr&&rr.published&&rr.external_marks!==null?Number(rr.external_marks):null;
-    return {...s,marks:mm,attendance:aa,ciaScore,ciaPass1,ciaPass2,assignmentScore,attendanceScore,libraryScore,internal,external,
+    return {...s,marks:mm,attendance:aa,ciaScore:sc.ciaScore,ciaPass1:sc.ciaPass1,ciaPass2:sc.ciaPass2,assignmentScore:sc.assignmentScore,attendanceScore,libraryScore:sc.libraryScore,internal,external,submitted,
       combined:internal===null||external===null?null:Math.round((internal+external)*100)/100,
       pass:internal===null||external===null?null:internal>=cfg.internal_pass&&external>=cfg.external_pass};
   });return {subjects:bySub,settings:cfg};
+}
+
+async function buildConsolidated(sql, cid) {
+  const [cls, subjects, students, marks, att, shRows, subm] = await Promise.all([
+    sql`SELECT c.id,c.name,c.semester,d.name AS department FROM classes c LEFT JOIN departments d ON d.id=c.department_id WHERE c.id=${cid}`,
+    sql`SELECT id,name,code FROM subjects WHERE class_id=${cid} ORDER BY name`,
+    sql`SELECT id,name,reg_no,roll_no FROM students WHERE class_id=${cid} ORDER BY roll_no NULLS LAST,name`,
+    sql`SELECT m.student_id,m.subject_id,m.assessment,m.marks_obtained,m.max_marks FROM marks m JOIN subjects sb ON sb.id=m.subject_id WHERE sb.class_id=${cid}`,
+    sql`SELECT a.student_id,a.subject_id,COUNT(*) FILTER (WHERE a.status='present')::int AS present,COUNT(*)::int AS total FROM attendance a JOIN subjects sb ON sb.id=a.subject_id WHERE sb.class_id=${cid} GROUP BY a.student_id,a.subject_id`,
+    sql`SELECT ms.subject_id,ms.assessment,ms.status,ms.request_reason FROM mark_sheets ms JOIN subjects sb ON sb.id=ms.subject_id WHERE sb.class_id=${cid}`,
+    sql`SELECT ss.subject_id,ss.status,ss.submitted_at,ss.att_snapshot FROM subject_submissions ss JOIN subjects sb ON sb.id=ss.subject_id WHERE sb.class_id=${cid}`
+  ]);
+  if (!cls.length) return null;
+  const cfgRows = await sql`SELECT key,value FROM app_settings WHERE key IN ('cia_weight','assignment_weight','attendance_weight','library_weight','cia_raw_max','cia_pass','internal_pass','external_pass','external_max')`;
+  const cfg = Object.fromEntries(cfgRows.map(r => [r.key, Number(r.value)]));
+  const subjOut = subjects.map(s => {
+    const sheets = {}; ASSESS_KEYS.forEach(k => { const r = shRows.find(x => x.subject_id === s.id && x.assessment === k); sheets[k] = r ? { status: r.status, requested: !!r.request_reason } : { status: 'open', requested: false }; });
+    const sm = subm.find(x => x.subject_id === s.id);
+    return { ...s, sheets, submitted: !!(sm && sm.status === 'submitted'), submitted_at: sm ? sm.submitted_at : null };
+  });
+  const stuOut = students.map(st => {
+    const per = {}; let pr = 0, tt = 0;
+    subjOut.forEach(s => {
+      const mm = {}, raw = {};
+      marks.filter(m => m.student_id === st.id && m.subject_id === s.id).forEach(m => { mm[m.assessment] = { score: Number(m.marks_obtained), max: m.max_marks }; raw[m.assessment] = Number(m.marks_obtained); });
+      const sm = subm.find(x => x.subject_id === s.id);
+      let aa = att.find(a => a.student_id === st.id && a.subject_id === s.id) || { present: 0, total: 0 };
+      const live = aa;
+      if (s.submitted && sm && sm.att_snapshot && sm.att_snapshot[String(st.id)]) aa = sm.att_snapshot[String(st.id)];
+      const sc = scoreSubject(cfg, mm, aa);
+      pr += live.present; tt += live.total;
+      per[s.id] = { marks: raw, att: { present: aa.present, total: aa.total }, internal: sc.internal, final: s.submitted ? sc.internal : null };
+    });
+    return { id: st.id, name: st.name, reg_no: st.reg_no, roll_no: st.roll_no, per, attPct: tt ? Math.round(pr / tt * 1000) / 10 : null };
+  });
+  return { class: cls[0], subjects: subjOut, students: stuOut, cfg, assessments: ASSESS };
+}
+function consolidatedSheets(d, kind) {
+  const today = FULL_DATE(new Date());
+  const cn = d.class.name;
+  const pct = (a) => a.total ? Math.round(a.present / a.total * 1000) / 10 : '';
+  const out = [];
+  const stLabel = (s) => (s.submitted ? 'Submitted' : 'Pending');
+  if (kind === 'attendance' || kind === 'consolidated') {
+    const head = ['Roll No', 'Reg No', 'Student', ...d.subjects.map(s => s.name + ' %'), 'Overall %'];
+    const rows = [['Attendance - ' + cn], ['Generated ' + today], [], head];
+    d.students.forEach(s => rows.push([s.roll_no || '', s.reg_no, s.name, ...d.subjects.map(x => pct(s.per[x.id].att)), s.attPct === null ? '' : s.attPct]));
+    out.push({ name: 'Attendance', rows, widths: [10, 14, 26, ...d.subjects.map(() => 16), 11], headerRow: 3, titleRows: [0] });
+  }
+  if (kind === 'marks' || kind === 'consolidated') {
+    const head = ['Roll No', 'Reg No', 'Student', 'Subject', ...ASSESS.map(a => a.short + (a.max ? ' /' + a.max : '')), 'Attendance %', 'Internal /25', 'Final result'];
+    const rows = [['Marks - ' + cn], ['Generated ' + today], [], head];
+    d.students.forEach(s => d.subjects.forEach(x => { const p = s.per[x.id]; rows.push([s.roll_no || '', s.reg_no, s.name, x.name, ...ASSESS.map(a => p.marks[a.key] === undefined ? '' : p.marks[a.key]), pct(p.att), p.internal === null ? '' : p.internal, x.submitted ? 'Generated' : 'Pending']); }));
+    out.push({ name: 'Marks', rows, widths: [10, 14, 26, 24, ...ASSESS.map(() => 11), 13, 13, 14], headerRow: 3, titleRows: [0] });
+  }
+  if (kind === 'consolidated') {
+    const head = ['Subject', ...ASSESS.map(a => a.short), 'Submission'];
+    const rows = [['Status board - ' + cn], ['Generated ' + today], [], head];
+    d.subjects.forEach(x => rows.push([x.name, ...ASSESS.map(a => ({ open: 'Open', locked: 'Locked', unlocked: 'Edit access given' }[x.sheets[a.key].status])), stLabel(x)]));
+    out.push({ name: 'Status', rows, widths: [28, ...ASSESS.map(() => 16), 14], headerRow: 3, titleRows: [0] });
+  }
+  return out;
 }
 
 const RANK={parent:-1,student:0,staff:1,incharge:2,admin:3,superadmin:4};
@@ -172,6 +331,7 @@ module.exports = async (req, res) => {
 
     const me = auth(req);
     if (!me) return json(res, 401, { error: 'Please log in again' });
+    await v18(sql);
     const rank = RANK[me.role] === undefined ? -1 : RANK[me.role];
     let myDept = null;
     if (rank >= 1) { try { const dp = await sql`SELECT department_id FROM staff_profiles WHERE user_id=${me.uid}`; myDept = dp.length && dp[0].department_id ? Number(dp[0].department_id) : null; } catch (e) { myDept = null; } }
@@ -479,7 +639,7 @@ module.exports = async (req, res) => {
         const st = await sql`SELECT class_id FROM students WHERE id = ${me.sid}`;
         if (!st.length) return json(res, 404, { error: 'Student not found' });
         const subs = await sql`SELECT id, name, code, is_elective FROM subjects WHERE class_id = ${st[0].class_id} ORDER BY is_elective, name`;
-        const marks = await sql`SELECT subject_id, assessment, marks_obtained, max_marks FROM marks WHERE student_id = ${me.sid} ORDER BY assessment`;
+        const marks = await sql`SELECT m.subject_id, m.assessment, m.marks_obtained, m.max_marks FROM marks m JOIN mark_sheets ms ON ms.subject_id=m.subject_id AND ms.assessment=m.assessment AND ms.status IN ('locked','unlocked') WHERE m.student_id = ${me.sid} ORDER BY m.assessment`;
         return json(res, 200, { subjects: subs, marks });
       }
 
@@ -502,7 +662,7 @@ module.exports = async (req, res) => {
         const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
         const [attToday, newMarks] = await Promise.all([
           sql`SELECT COUNT(*)::int AS n FROM attendance WHERE student_id=${me.sid} AND date=${today}`,
-          sql`SELECT m.assessment,m.marks_obtained,m.max_marks,sb.name AS subject FROM marks m JOIN subjects sb ON sb.id=m.subject_id WHERE m.student_id=${me.sid} ORDER BY m.ctid DESC LIMIT 5`
+          sql`SELECT m.assessment,m.marks_obtained,m.max_marks,sb.name AS subject FROM marks m JOIN subjects sb ON sb.id=m.subject_id JOIN mark_sheets ms ON ms.subject_id=m.subject_id AND ms.assessment=m.assessment AND ms.status IN ('locked','unlocked') WHERE m.student_id=${me.sid} ORDER BY ms.locked_at DESC NULLS LAST LIMIT 5`
         ]);
         return json(res, 200, { attendanceToday: attToday[0].n, recentMarks: newMarks });
       }
@@ -809,6 +969,174 @@ module.exports = async (req, res) => {
         }
       }
 
+      /* ================= v18: marks sheet workflow ================= */
+      const loadSubject = async (id) => { const r = await sql`SELECT s.id,s.name,s.code,s.class_id,c.name AS class_name FROM subjects s JOIN classes c ON c.id=s.class_id WHERE s.id=${id}`; return r[0] || null; };
+      const logSheet = (subject_id, assessment, action, note) => sql`INSERT INTO mark_sheet_log(subject_id,assessment,action,by_user,note) VALUES(${subject_id},${assessment},${action},${me.uid},${note || null})`;
+      const loadCfg = async () => { const rows = await sql`SELECT key,value FROM app_settings WHERE key IN ('cia_weight','assignment_weight','attendance_weight','library_weight','cia_raw_max','cia_pass','internal_pass','external_pass','external_max')`; return Object.fromEntries(rows.map(r => [r.key, Number(r.value)])); };
+      const sheetMap = (rows) => { const out = {}; ASSESS_KEYS.forEach(k => { out[k] = { status: 'open', max: ASSESS.find(a => a.key === k).max, locked_at: null, locked_by: null, granted_at: null, request: null }; }); rows.forEach(r => { if (!out[r.assessment]) return; out[r.assessment] = { status: r.status, max: r.max_marks || out[r.assessment].max, locked_at: r.locked_at, locked_by: r.locked_by_name || null, granted_at: r.granted_at, request: r.request_reason ? { reason: r.request_reason, by: r.requested_by_name || null, at: r.requested_at } : null }; }); return out; };
+      const sheetRows = (subjectId) => sql`SELECT ms.*, u1.name AS locked_by_name, u2.name AS requested_by_name FROM mark_sheets ms LEFT JOIN users u1 ON u1.id=ms.locked_by LEFT JOIN users u2 ON u2.id=ms.requested_by WHERE ms.subject_id=${subjectId}`;
+
+      if (route === 'admin/marksheet' && req.method === 'GET') {
+        const subjectId = parseInt(q.subject_id || '0');
+        if (!subjectId) return json(res, 400, { error: 'subject_id required' });
+        const sub = await loadSubject(subjectId);
+        if (!sub) return json(res, 404, { error: 'Subject not found' });
+        if (!(await inMyDept(sub.class_id))) return json(res, 403, { error: 'Outside your department' });
+        const [students, marks, att, shRows, sm, cfg] = await Promise.all([
+          sql`SELECT id AS student_id, name, reg_no, roll_no FROM students WHERE class_id=${sub.class_id} ORDER BY roll_no NULLS LAST, name`,
+          sql`SELECT student_id, assessment, marks_obtained, max_marks FROM marks WHERE subject_id=${subjectId}`,
+          sql`SELECT student_id, COUNT(*) FILTER (WHERE status='present')::int AS present, COUNT(*)::int AS total FROM attendance WHERE subject_id=${subjectId} GROUP BY student_id`,
+          sheetRows(subjectId),
+          sql`SELECT ss.status, ss.submitted_at, ss.note, u.name AS submitted_by FROM subject_submissions ss LEFT JOIN users u ON u.id=ss.submitted_by WHERE ss.subject_id=${subjectId}`,
+          loadCfg()
+        ]);
+        const sheets = sheetMap(shRows);
+        const rows = students.map(st => {
+          const mm = {}; marks.filter(m => m.student_id === st.student_id).forEach(m => { mm[m.assessment] = { score: Number(m.marks_obtained), max: m.max_marks }; });
+          const aa = att.find(a => a.student_id === st.student_id) || { present: 0, total: 0 };
+          const sc = scoreSubject(cfg, mm, aa);
+          return { ...st, marks: Object.fromEntries(Object.entries(mm).map(([k, v]) => [k, v.score])), att: aa, internal: sc.internal, attendanceScore: sc.attendanceScore };
+        });
+        const coreLocked = CORE_KEYS.filter(k => sheets[k].status !== 'locked');
+        const missing = CORE_KEYS.filter(k => rows.some(r => r.marks[k] === undefined));
+        const noAttendance = rows.filter(r => !r.att.total).length;
+        const submission = sm[0] ? { status: sm[0].status, at: sm[0].submitted_at, by: sm[0].submitted_by, note: sm[0].note } : { status: 'open', at: null, by: null, note: null };
+        return json(res, 200, { subject: sub, assessments: ASSESS, students: rows, sheets, submission, cfg,
+          readiness: { ready: !coreLocked.length && !missing.length && !noAttendance, notLocked: coreLocked, incomplete: missing, studentsWithoutAttendance: noAttendance } });
+      }
+
+      if (route === 'admin/marksheet' && req.method === 'POST') {
+        const b = await readBody(req);
+        const subjectId = parseInt(b.subject_id || '0'), assessment = String(b.assessment || ''), action = String(b.action || 'draft');
+        if (!subjectId || !ASSESS_KEYS.includes(assessment) || !Array.isArray(b.records) || !['draft', 'lock'].includes(action)) return json(res, 400, { error: 'subject_id, assessment, records and action (draft or lock) required' });
+        const sub = await loadSubject(subjectId);
+        if (!sub) return json(res, 404, { error: 'Subject not found' });
+        if (!(await inMyDept(sub.class_id))) return json(res, 403, { error: 'Outside your department' });
+        const def = ASSESS.find(a => a.key === assessment);
+        const maxMarks = def.max !== null ? def.max : parseInt(b.max_marks || '0');
+        if (!Number.isInteger(maxMarks) || maxMarks < 1 || maxMarks > 200) return json(res, 400, { error: 'Max marks must be a whole number between 1 and 200' });
+        const cur = (await sql`SELECT status FROM mark_sheets WHERE subject_id=${subjectId} AND assessment=${assessment}`)[0];
+        const status = cur ? cur.status : 'open';
+        if (status === 'locked') return json(res, 403, { error: assessment + ' is locked. Ask the admin to give you edit access.' });
+        if (status === 'unlocked' && action !== 'lock') return json(res, 400, { error: 'Admin gave edit access. Change the marks and use Save & Lock to finish.' });
+        const roster = await sql`SELECT id FROM students WHERE class_id=${sub.class_id}`;
+        const inClass = new Set(roster.map(r => r.id));
+        const vals = new Map(), blanks = [], bad = [];
+        for (const r of b.records) {
+          const id = Number(r.student_id);
+          if (!inClass.has(id)) { bad.push('Student ' + r.student_id + ' is not in this class'); continue; }
+          if (r.marks === null || r.marks === undefined || r.marks === '') { blanks.push(id); continue; }
+          const v = Number(r.marks);
+          if (!isFinite(v) || v < 0 || v > maxMarks) { bad.push('Marks must be 0 to ' + maxMarks + ' (student ' + id + ')'); continue; }
+          vals.set(id, Math.round(v * 100) / 100);
+        }
+        if (bad.length) return json(res, 400, { error: bad[0], problems: bad.slice(0, 20) });
+        if (action === 'lock') {
+          const missing = roster.filter(r => !vals.has(r.id)).length;
+          if (missing) return json(res, 400, { error: missing + ' student' + (missing > 1 ? 's have' : ' has') + ' no mark yet. Fill every row (enter 0 for absent) before Save & Lock.', missing });
+        }
+        const ids = [...vals.keys()], nums = ids.map(i => vals.get(i));
+        const lockNow = action === 'lock';
+        const rowsJson = JSON.stringify(ids.map((id, i) => ({ sid: id, v: nums[i] }))), blanksJson = JSON.stringify(blanks);
+        await sql`WITH w AS (INSERT INTO marks(student_id,subject_id,assessment,marks_obtained,max_marks) SELECT x.sid,${subjectId},${assessment},x.v,${maxMarks} FROM jsonb_to_recordset(${rowsJson}::jsonb) AS x(sid int, v numeric) ON CONFLICT (student_id,subject_id,assessment) DO UPDATE SET marks_obtained=EXCLUDED.marks_obtained,max_marks=EXCLUDED.max_marks RETURNING 1), d AS (DELETE FROM marks WHERE subject_id=${subjectId} AND assessment=${assessment} AND student_id IN (SELECT jsonb_array_elements_text(${blanksJson}::jsonb)::int) RETURNING 1)
+          INSERT INTO mark_sheets(subject_id,assessment,status,max_marks,locked_by,locked_at) VALUES(${subjectId},${assessment},${lockNow ? 'locked' : 'open'},${maxMarks},${lockNow ? me.uid : null},${lockNow ? new Date().toISOString() : null})
+          ON CONFLICT (subject_id,assessment) DO UPDATE SET status=${lockNow ? 'locked' : 'open'}, max_marks=${maxMarks}, locked_by=${lockNow ? me.uid : null}, locked_at=${lockNow ? new Date().toISOString() : null}, request_reason=NULL, requested_by=NULL, requested_at=NULL`;
+        if (lockNow) await logSheet(subjectId, assessment, status === 'unlocked' ? 'edited and locked again' : 'saved and locked', ids.length + ' marks');
+        return json(res, 200, { ok: true, saved: ids.length, sheet_status: lockNow ? 'locked' : 'open' });
+      }
+
+      if (route === 'admin/sheet-access' && req.method === 'POST') {
+        const b = await readBody(req);
+        const subjectId = parseInt(b.subject_id || '0'), assessment = String(b.assessment || ''), action = String(b.action || '');
+        if (!subjectId || !ASSESS_KEYS.includes(assessment) || !['request', 'grant', 'deny', 'relock'].includes(action)) return json(res, 400, { error: 'subject_id, assessment and action (request, grant, deny, relock) required' });
+        const sub = await loadSubject(subjectId);
+        if (!sub) return json(res, 404, { error: 'Subject not found' });
+        if (!(await inMyDept(sub.class_id))) return json(res, 403, { error: 'Outside your department' });
+        const cur = (await sql`SELECT status,request_reason FROM mark_sheets WHERE subject_id=${subjectId} AND assessment=${assessment}`)[0];
+        if (!cur) return json(res, 404, { error: 'This column has not been saved yet' });
+        if (action === 'request') {
+          if (cur.status !== 'locked') return json(res, 409, { error: cur.status === 'unlocked' ? 'You already have edit access' : 'This column is not locked' });
+          const reason = String(b.reason || '').trim().slice(0, 300);
+          if (reason.length < 3) return json(res, 400, { error: 'Write a short reason for the admin' });
+          await sql`UPDATE mark_sheets SET request_reason=${reason}, requested_by=${me.uid}, requested_at=now() WHERE subject_id=${subjectId} AND assessment=${assessment}`;
+          await logSheet(subjectId, assessment, 'edit access requested', reason);
+          return json(res, 200, { ok: true });
+        }
+        if (rank < 3) return json(res, 403, { error: 'Only the admin can do this' });
+        if (action === 'grant') {
+          if (cur.status !== 'locked') return json(res, 409, { error: 'This column is not locked' });
+          await sql`UPDATE mark_sheets SET status='unlocked', granted_by=${me.uid}, granted_at=now(), request_reason=NULL, requested_by=NULL, requested_at=NULL WHERE subject_id=${subjectId} AND assessment=${assessment}`;
+          let reopened = false;
+          if (CORE_KEYS.includes(assessment)) { const r = await sql`UPDATE subject_submissions SET status='open', note='Reopened because ' || ${assessment} || ' was unlocked' WHERE subject_id=${subjectId} AND status='submitted' RETURNING 1`; reopened = r.length > 0; }
+          await logSheet(subjectId, assessment, 'edit access granted', reopened ? 'Final result withdrawn until staff submit again' : null);
+          return json(res, 200, { ok: true, reopened });
+        }
+        if (action === 'deny') {
+          if (!cur.request_reason) return json(res, 409, { error: 'No pending request' });
+          await sql`UPDATE mark_sheets SET request_reason=NULL, requested_by=NULL, requested_at=NULL WHERE subject_id=${subjectId} AND assessment=${assessment}`;
+          await logSheet(subjectId, assessment, 'edit access denied', String(b.note || '').slice(0, 300) || null);
+          return json(res, 200, { ok: true });
+        }
+        if (cur.status !== 'unlocked') return json(res, 409, { error: 'This column is not open for editing' });
+        await sql`UPDATE mark_sheets SET status='locked', locked_at=now(), locked_by=${me.uid} WHERE subject_id=${subjectId} AND assessment=${assessment}`;
+        await logSheet(subjectId, assessment, 'locked again without changes', null);
+        return json(res, 200, { ok: true });
+      }
+
+      if (route === 'admin/subject-submit' && req.method === 'POST') {
+        const b = await readBody(req);
+        const subjectId = parseInt(b.subject_id || '0'), action = String(b.action || 'submit');
+        if (!subjectId || !['submit', 'reopen'].includes(action)) return json(res, 400, { error: 'subject_id and action (submit or reopen) required' });
+        const sub = await loadSubject(subjectId);
+        if (!sub) return json(res, 404, { error: 'Subject not found' });
+        if (!(await inMyDept(sub.class_id))) return json(res, 403, { error: 'Outside your department' });
+        const cur = (await sql`SELECT status FROM subject_submissions WHERE subject_id=${subjectId}`)[0];
+        if (action === 'reopen') {
+          if (rank < 3) return json(res, 403, { error: 'Only the admin can reopen a submitted subject' });
+          if (!cur || cur.status !== 'submitted') return json(res, 409, { error: 'This subject is not submitted' });
+          await sql`UPDATE subject_submissions SET status='open', note=${'Reopened by admin'} WHERE subject_id=${subjectId}`;
+          await logSheet(subjectId, '-', 'submission reopened', null);
+          return json(res, 200, { ok: true });
+        }
+        if (cur && cur.status === 'submitted') return json(res, 409, { error: 'Already submitted' });
+        if (b.confirm_attendance !== true) return json(res, 400, { error: 'Tick the box to confirm attendance is complete' });
+        const [students, marks, att, shRows] = await Promise.all([
+          sql`SELECT id FROM students WHERE class_id=${sub.class_id}`,
+          sql`SELECT student_id, assessment FROM marks WHERE subject_id=${subjectId}`,
+          sql`SELECT student_id, COUNT(*) FILTER (WHERE status='present')::int AS present, COUNT(*)::int AS total FROM attendance WHERE subject_id=${subjectId} GROUP BY student_id`,
+          sheetRows(subjectId)
+        ]);
+        if (!students.length) return json(res, 409, { error: 'No students in this class' });
+        const sheets = sheetMap(shRows);
+        const problems = [];
+        CORE_KEYS.forEach(k => {
+          if (sheets[k].status !== 'locked') problems.push(ASSESS.find(a => a.key === k).short + ' is not saved and locked');
+          else if (students.some(s => !marks.some(m => m.student_id === s.id && m.assessment === k))) problems.push(ASSESS.find(a => a.key === k).short + ' has missing marks');
+        });
+        const noAtt = students.filter(s => !att.some(a => a.student_id === s.id && a.total > 0)).length;
+        if (noAtt) problems.push('Attendance is missing for ' + noAtt + ' student' + (noAtt > 1 ? 's' : ''));
+        if (problems.length) return json(res, 409, { error: 'Not ready to submit: ' + problems.join('; '), problems });
+        const snap = {}; att.forEach(a => { snap[String(a.student_id)] = { present: a.present, total: a.total }; });
+        await sql`INSERT INTO subject_submissions(subject_id,status,submitted_by,submitted_at,att_snapshot,note) VALUES(${subjectId},'submitted',${me.uid},now(),${JSON.stringify(snap)}::jsonb,NULL) ON CONFLICT (subject_id) DO UPDATE SET status='submitted', submitted_by=${me.uid}, submitted_at=now(), att_snapshot=${JSON.stringify(snap)}::jsonb, note=NULL`;
+        await logSheet(subjectId, '-', 'submitted, final result generated', students.length + ' students');
+        return json(res, 200, { ok: true, students: students.length });
+      }
+
+      if (route === 'admin/approvals' && req.method === 'GET') {
+        if (rank < 3) return json(res, 403, { error: 'Admin access only' });
+        const pending = await sql`SELECT ms.subject_id, ms.assessment, ms.request_reason AS reason, ms.requested_at AS at, u.name AS requested_by, sb.name AS subject, sb.code, c.name AS class_name FROM mark_sheets ms JOIN subjects sb ON sb.id=ms.subject_id JOIN classes c ON c.id=sb.class_id LEFT JOIN users u ON u.id=ms.requested_by WHERE ms.request_reason IS NOT NULL AND ms.status='locked' ORDER BY ms.requested_at`;
+        const open = await sql`SELECT ms.subject_id, ms.assessment, ms.granted_at AS at, sb.name AS subject, c.name AS class_name FROM mark_sheets ms JOIN subjects sb ON sb.id=ms.subject_id JOIN classes c ON c.id=sb.class_id WHERE ms.status='unlocked' ORDER BY ms.granted_at`;
+        const log = await sql`SELECT l.at, l.action, l.assessment, l.note, u.name AS by_name, sb.name AS subject, c.name AS class_name FROM mark_sheet_log l LEFT JOIN users u ON u.id=l.by_user LEFT JOIN subjects sb ON sb.id=l.subject_id LEFT JOIN classes c ON c.id=sb.class_id ORDER BY l.at DESC LIMIT 40`;
+        return json(res, 200, { pending, unlocked: open, log });
+      }
+
+      if (route === 'admin/consolidated' && req.method === 'GET') {
+        const cid = Number(q.class_id);
+        if (!cid) return json(res, 400, { error: 'class_id required' });
+        if (!(await inMyDept(cid))) return json(res, 403, { error: 'Outside your department' });
+        return json(res, 200, await buildConsolidated(sql, cid));
+      }
+
       if (route === 'admin/marks') {
         if (req.method === 'GET') {
           const subjectId = parseInt(q.subject_id || '0');
@@ -834,6 +1162,7 @@ module.exports = async (req, res) => {
           if(requiredMax!==null&&maxMarks!==requiredMax)return json(res,400,{error:'This assessment must be out of '+requiredMax});
           if(!Number.isInteger(maxMarks)||maxMarks<1||maxMarks>200)return json(res,400,{error:'Max marks must be between 1 and 200'});
           if (!subjectId || !assessment || !Array.isArray(b.records)) return json(res, 400, { error: 'subject_id, assessment and records required' });
+          { const ls = await sql`SELECT status FROM mark_sheets WHERE subject_id=${subjectId} AND assessment=${assessment}`; if (ls.length && ls[0].status !== 'open') return json(res, 403, { error: assessment + ' is locked. Ask the admin to give you edit access.' }); }
           let saved = 0;
           for (const r of b.records) {
             if (r.marks === null || r.marks === undefined || r.marks === '') continue;
@@ -848,6 +1177,7 @@ module.exports = async (req, res) => {
               DO UPDATE SET marks_obtained = EXCLUDED.marks_obtained, max_marks = EXCLUDED.max_marks`;
             saved++;
           }
+          if (saved) await sql`INSERT INTO mark_sheets(subject_id,assessment,status,max_marks) VALUES(${subjectId},${assessment},'open',${maxMarks}) ON CONFLICT (subject_id,assessment) DO NOTHING`;
           return json(res, 200, { ok: true, saved });
         }
       }
@@ -961,18 +1291,13 @@ module.exports = async (req, res) => {
       }
       if (route === 'admin/export' && req.method === 'GET') {
         const cid = Number(q.class_id); const kind = String(q.kind || '');
-        if (!cid || !['attendance', 'marks'].includes(kind)) return json(res, 400, { error: 'class_id and kind=attendance|marks required' });
+        if (!cid || !['attendance', 'marks', 'consolidated'].includes(kind)) return json(res, 400, { error: 'class_id and kind=attendance|marks|consolidated required' });
         if (!(await inMyDept(cid))) return json(res, 403, { error: 'Outside your department' });
-        let csv = '';
-        if (kind === 'attendance') {
-          const rows = await sql`SELECT st.reg_no,st.name,sb.name AS subject,COUNT(*) FILTER (WHERE a.status='present')::int AS present,COUNT(a.id)::int AS total FROM students st JOIN subjects sb ON sb.class_id=st.class_id LEFT JOIN attendance a ON a.subject_id=sb.id AND a.student_id=st.id WHERE st.class_id=${cid} GROUP BY st.id,st.reg_no,st.name,sb.name ORDER BY st.name,sb.name`;
-          csv = 'Reg No,Student,Subject,Present,Total,Percent\n' + rows.map(r => [r.reg_no, r.name, r.subject, r.present, r.total, r.total ? Math.round(r.present / r.total * 1000) / 10 : 0].map(x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"').join(',')).join('\n');
-        } else {
-          const rows = await sql`SELECT st.reg_no,st.name,sb.name AS subject,m.assessment,m.marks_obtained,m.max_marks FROM marks m JOIN students st ON st.id=m.student_id JOIN subjects sb ON sb.id=m.subject_id WHERE st.class_id=${cid} ORDER BY st.name,sb.name,m.assessment`;
-          csv = 'Reg No,Student,Subject,Assessment,Marks,Max\n' + rows.map(r => [r.reg_no, r.name, r.subject, r.assessment, r.marks_obtained, r.max_marks].map(x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"').join(',')).join('\n');
-        }
-        res.statusCode = 200; res.setHeader('Content-Type', 'text/csv'); res.setHeader('Content-Disposition', 'attachment; filename="' + kind + '-class-' + cid + '.csv"');
-        return res.end(csv);
+        const d = await buildConsolidated(sql, cid);
+        if (!d) return json(res, 404, { error: 'Class not found' });
+        const buf = makeXlsx(consolidatedSheets(d, kind));
+        res.statusCode = 200; res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', 'attachment; filename="' + kind + '-class-' + cid + '.xlsx"');
+        return res.end(buf);
       }
       if (route === 'staff/today' && req.method === 'GET') {
         const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });

@@ -1,0 +1,149 @@
+const assert = require('assert'); const { init } = require('./server.cjs'); const ExcelJS = require('exceljs');
+let base, results = [];
+const tok = {};
+async function call(who, method, path, body, raw) {
+  const r = await fetch(base + '/api/' + path, { method, headers: { 'Content-Type': 'application/json', ...(tok[who] ? { Authorization: 'Bearer ' + tok[who] } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (raw) return r;
+  const j = await r.json().catch(() => ({})); return { status: r.status, ...j };
+}
+async function t(name, fn) { try { await fn(); results.push('PASS ' + name); } catch (e) { results.push('FAIL ' + name + ' :: ' + e.message); process.exitCode = 1; } }
+(async () => {
+  process.env.PORT = 0; const { server, db } = await init(); base = 'http://127.0.0.1:' + server.address().port;
+  for (const [w, m] of [['stu', '9000000001'], ['stu2', '9000000007'], ['staff', '9000000002'], ['staff2', '9000000006'], ['inch', '9000000003'], ['admin', '9000000004'], ['super', '9000000005']]) { const r = await call(null, 'POST', 'login', { mobile: m, password: 'Pass@123' }); assert(r.token, 'login ' + w); tok[w] = r.token; }
+  const sid = (n) => db.query('SELECT id FROM students WHERE name=$1', [n]).then(r => r.rows[0].id);
+  const all = await db.query('SELECT id FROM students WHERE class_id=1 ORDER BY id'); const ids = all.rows.map(r => r.id);
+  const recs = (v) => ids.map((id, i) => ({ student_id: id, marks: typeof v === 'function' ? v(i) : v }));
+
+  await t('legacy backfill: complete subject locked+submitted, partial subject locked only', async () => {
+    const a = await call('staff', 'GET', 'admin/marksheet?subject_id=3');
+    assert.equal(a.submission.status, 'submitted'); CORE = ['Internal Assessment 1', 'Internal Assessment 2', 'Assignment 1', 'Assignment 2', 'Library'];
+    CORE.forEach(k => assert.equal(a.sheets[k].status, 'locked', k));
+    const b = await call('staff', 'GET', 'admin/marksheet?subject_id=2');
+    assert.equal(b.sheets['Internal Assessment 1'].status, 'locked'); assert.equal(b.sheets['Internal Assessment 2'].status, 'open'); assert.equal(b.submission.status, 'open');
+    assert.equal((await db.query('SELECT count(*)::int n FROM marks')).rows[0].n, 8 * 5 + 8, 'no marks lost');
+  });
+  await t('student sees legacy result unchanged (final generated)', async () => {
+    const r = await call('stu', 'GET', 'student/internal'); const s = r.subjects.find(x => x.id === 3);
+    assert.equal(s.submitted, true); assert.notEqual(s.internal, null); assert(s.ciaScore > 0);
+    const m = await call('stu', 'GET', 'student/marks'); assert.equal(m.marks.filter(x => x.subject_id === 3).length, 5);
+  });
+  await t('draft save keeps column unlocked and hidden from student', async () => {
+    const r = await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'draft', records: recs(i => i < 4 ? 50 + i : '') });
+    assert.equal(r.status, 200); assert.equal(r.saved, 4); assert.equal(r.status, 200);
+    const g = await call('staff', 'GET', 'admin/marksheet?subject_id=1'); assert.equal(g.sheets['Internal Assessment 1'].status, 'open');
+    const m = await call('stu', 'GET', 'student/marks'); assert.equal(m.marks.filter(x => x.subject_id === 1).length, 0);
+  });
+  await t('draft with cleared cell deletes that mark; extra column needs max', async () => {
+    let r = await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Practical', action: 'draft', records: recs(i => 20 + i) }); assert.equal(r.status, 400, 'practical needs max_marks');
+    r = await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Practical', action: 'draft', max_marks: 50, records: recs(i => 20 + i) }); assert.equal(r.status, 200);
+    r = await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Practical', action: 'draft', max_marks: 50, records: recs(i => i === 0 ? '' : 20 + i) }); assert.equal(r.status, 200); assert.equal(r.saved, 7);
+    assert.equal((await db.query("SELECT count(*)::int n FROM marks WHERE subject_id=1 AND assessment='Practical'")).rows[0].n, 7);
+  });
+  await t('lock rejects missing rows / out-of-range / bad assessment', async () => {
+    let r = await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'lock', records: recs(i => i < 4 ? 50 : '') }); assert.equal(r.status, 400); assert(/no mark/.test(r.error));
+    r = await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'lock', records: recs(i => i === 0 ? 76 : 50) }); assert.equal(r.status, 400);
+    r = await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Assignment 1', action: 'lock', records: recs(4) }); assert.equal(r.status, 400);
+    r = await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Bogus', action: 'lock', records: [] }); assert.equal(r.status, 400);
+    r = await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'draft', records: [{ student_id: 99999, marks: 3 }] }); assert.equal(r.status, 400);
+    const g = await call('staff', 'GET', 'admin/marksheet?subject_id=1'); assert.equal(g.sheets['Internal Assessment 1'].status, 'open');
+  });
+  await t('Save & Lock locks the whole column; edits then rejected for staff AND admin; student now sees marks', async () => {
+    let r = await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'lock', records: recs(i => 40 + i * 5) }); assert.equal(r.status, 200); assert.equal(r.status, 200);
+    r = await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'draft', records: recs(70) }); assert.equal(r.status, 403);
+    r = await call('admin', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'lock', records: recs(70) }); assert.equal(r.status, 403);
+    r = await call('staff2', 'POST', 'admin/marks', { subject_id: 1, assessment: 'Internal Assessment 1', max_marks: 75, records: recs(70) }); assert.equal(r.status, 403, 'legacy endpoint also locked');
+    const m = await call('stu', 'GET', 'student/marks'); assert.equal(m.marks.filter(x => x.subject_id === 1).length, 1);
+    const v = (await db.query("SELECT marks_obtained FROM marks WHERE subject_id=1 AND assessment='Internal Assessment 1' ORDER BY student_id")).rows.map(x => Number(x.marks_obtained)); assert.deepEqual(v, ids.map((_, i) => 40 + i * 5));
+  });
+  await t('unlock request flow: staff request -> admin sees it -> grant -> staff edits -> locks again; logged', async () => {
+    let r = await call('staff', 'POST', 'admin/sheet-access', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'request', reason: '' }); assert.equal(r.status, 400);
+    r = await call('staff', 'POST', 'admin/sheet-access', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'request', reason: 'Student 3 mark was typed wrong' }); assert.equal(r.status, 200);
+    r = await call('staff', 'POST', 'admin/sheet-access', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'grant' }); assert.equal(r.status, 403, 'staff cannot grant');
+    r = await call('inch', 'POST', 'admin/sheet-access', { subject_id: 4, assessment: 'Internal Assessment 1', action: 'grant' }); assert.notEqual(r.status, 200, 'incharge cannot grant');
+    assert.equal((await call('staff', 'GET', 'admin/approvals')).status, 403);
+    const ap = await call('admin', 'GET', 'admin/approvals'); assert.equal(ap.pending.length, 1); assert(/typed wrong/.test(ap.pending[0].reason)); assert.equal(ap.pending[0].requested_by, 'Staff Ravi');
+    r = await call('admin', 'POST', 'admin/sheet-access', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'grant' }); assert.equal(r.status, 200);
+    r = await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'draft', records: recs(60) }); assert.equal(r.status, 400, 'unlocked allows only Save & Lock');
+    const m = await call('stu', 'GET', 'student/marks'); assert.equal(m.marks.filter(x => x.subject_id === 1).length, 1, 'student keeps seeing published marks during edit window');
+    r = await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'lock', records: recs(i => i === 2 ? 71 : 40 + i * 5) }); assert.equal(r.status, 200);
+    assert.equal(Number((await db.query("SELECT marks_obtained FROM marks WHERE subject_id=1 AND assessment='Internal Assessment 1' AND student_id=$1", [ids[2]])).rows[0].marks_obtained), 71);
+    r = await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'draft', records: recs(1) }); assert.equal(r.status, 403, 'locked again');
+    const log = (await call('admin', 'GET', 'admin/approvals')).log.map(l => l.action); ['saved and locked', 'edit access requested', 'edit access granted', 'edited and locked again'].forEach(a => assert(log.includes(a), a));
+  });
+  await t('deny request and admin relock', async () => {
+    await call('staff', 'POST', 'admin/sheet-access', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'request', reason: 'just checking' });
+    let r = await call('admin', 'POST', 'admin/sheet-access', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'deny', note: 'no' }); assert.equal(r.status, 200);
+    assert.equal((await call('admin', 'GET', 'admin/approvals')).pending.length, 0);
+    await call('admin', 'POST', 'admin/sheet-access', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'grant' });
+    r = await call('admin', 'POST', 'admin/sheet-access', { subject_id: 1, assessment: 'Internal Assessment 1', action: 'relock' }); assert.equal(r.status, 200);
+    assert.equal((await call('staff', 'GET', 'admin/marksheet?subject_id=1')).sheets['Internal Assessment 1'].status, 'locked');
+  });
+  await t('submit blocked until all core columns locked + attendance exists + confirmed', async () => {
+    let r = await call('staff', 'POST', 'admin/subject-submit', { subject_id: 1, action: 'submit', confirm_attendance: true }); assert.equal(r.status, 409); assert(r.problems.length >= 5, JSON.stringify(r.problems));
+    const g = await call('staff', 'GET', 'admin/marksheet?subject_id=1'); assert.equal(g.readiness.ready, false);
+    for (const [a, v] of [['Internal Assessment 2', 55], ['Assignment 1', 3], ['Assignment 2', 2], ['Library', 1]]) { r = await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: a, action: 'lock', records: recs(v) }); assert.equal(r.status, 200, a + r.error); }
+    r = await call('staff', 'POST', 'admin/subject-submit', { subject_id: 1, action: 'submit', confirm_attendance: true }); assert.equal(r.status, 409); assert(/Attendance is missing/.test(r.error));
+    // mark attendance for hour 1 on a Monday (subject 1) for all students
+    r = await call('staff', 'POST', 'admin/attendance', { class_id: 1, date: '2026-09-28', hour: 1, records: ids.map((id, i) => ({ student_id: id, status: i < 2 ? 'absent' : 'present' })) }); assert.equal(r.status, 200, JSON.stringify(r));
+    r = await call('staff', 'POST', 'admin/subject-submit', { subject_id: 1, action: 'submit' }); assert.equal(r.status, 400, 'needs confirmation');
+    const s1 = await call('stu', 'GET', 'student/internal'); assert.equal(s1.subjects.find(x => x.id === 1).internal, null, 'no final result yet');
+  });
+  await t('submit generates final result; attendance snapshot freezes it; student sees it', async () => {
+    let r = await call('staff', 'POST', 'admin/subject-submit', { subject_id: 1, action: 'submit', confirm_attendance: true }); assert.equal(r.status, 200);
+    const s = (await call('stu', 'GET', 'student/internal')).subjects.find(x => x.id === 1);
+    assert.equal(s.submitted, true); assert.notEqual(s.internal, null);
+    const before = s.internal;
+    await call('staff', 'POST', 'admin/attendance', { class_id: 1, date: '2026-10-05', hour: 1, records: ids.map(id => ({ student_id: id, status: 'absent' })) });
+    const s2 = (await call('stu', 'GET', 'student/internal')).subjects.find(x => x.id === 1); assert.equal(s2.internal, before, 'frozen by snapshot');
+    r = await call('staff', 'POST', 'admin/subject-submit', { subject_id: 1, action: 'submit', confirm_attendance: true }); assert.equal(r.status, 409, 'already submitted');
+    r = await call('staff', 'POST', 'admin/subject-submit', { subject_id: 1, action: 'reopen' }); assert.equal(r.status, 403);
+  });
+  await t('granting edit on a core column of a submitted subject withdraws the final result until resubmitted', async () => {
+    let r = await call('staff', 'POST', 'admin/sheet-access', { subject_id: 1, assessment: 'Assignment 1', action: 'request', reason: 'wrong assignment mark' }); assert.equal(r.status, 200);
+    r = await call('admin', 'POST', 'admin/sheet-access', { subject_id: 1, assessment: 'Assignment 1', action: 'grant' }); assert.equal(r.reopened, true);
+    assert.equal((await call('stu', 'GET', 'student/internal')).subjects.find(x => x.id === 1).internal, null);
+    await call('staff', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Assignment 1', action: 'lock', records: recs(1) });
+    r = await call('staff', 'POST', 'admin/subject-submit', { subject_id: 1, action: 'submit', confirm_attendance: true }); assert.equal(r.status, 200);
+    assert.notEqual((await call('stu', 'GET', 'student/internal')).subjects.find(x => x.id === 1).internal, null);
+    r = await call('admin', 'POST', 'admin/subject-submit', { subject_id: 1, action: 'reopen' }); assert.equal(r.status, 200);
+    assert.equal((await call('stu', 'GET', 'student/internal')).subjects.find(x => x.id === 1).internal, null);
+  });
+  await t('role scoping: student blocked, incharge limited to own dept, staff sees consolidated', async () => {
+    assert.notEqual((await call('stu', 'GET', 'admin/marksheet?subject_id=1')).status, 200);
+    assert.equal((await call('inch', 'GET', 'admin/marksheet?subject_id=1')).status, 403);
+    assert.equal((await call('inch', 'GET', 'admin/marksheet?subject_id=4')).status, 200);
+    assert.equal((await call('inch', 'GET', 'admin/consolidated?class_id=1')).status, 403);
+    assert.equal((await call('inch', 'GET', 'admin/consolidated?class_id=2')).status, 200);
+    assert.equal((await call('staff', 'GET', 'admin/consolidated?class_id=1')).status, 200);
+    assert.equal((await call(null, 'GET', 'admin/consolidated?class_id=1')).status, 401);
+    assert.equal((await call('inch', 'POST', 'admin/marksheet', { subject_id: 1, assessment: 'Library', action: 'draft', records: [] })).status, 403);
+  });
+  await t('consolidated view has every student x subject with statuses', async () => {
+    const c = await call('admin', 'GET', 'admin/consolidated?class_id=1');
+    assert.equal(c.students.length, 8); assert.equal(c.subjects.length, 3);
+    const sub1 = c.subjects.find(s => s.id === 1); assert.equal(sub1.sheets['Internal Assessment 1'].status, 'locked');
+    assert.equal(c.students[0].per[3].marks['Internal Assessment 1'], 60); assert.notEqual(c.students[0].per[3].final, null);
+    assert.equal(c.students[0].per[1].final, null, 'subject 1 was reopened');
+  });
+  await t('xlsx exports are real workbooks with full dates incl. day name', async () => {
+    for (const kind of ['attendance', 'marks', 'consolidated']) {
+      const r = await call('admin', 'GET', 'admin/export?class_id=1&kind=' + kind, null, true); assert.equal(r.status, 200);
+      assert(/spreadsheetml/.test(r.headers.get('content-type'))); assert(/\.xlsx"/.test(r.headers.get('content-disposition')));
+      const wb = new ExcelJS.Workbook(); await wb.xlsx.load(Buffer.from(await r.arrayBuffer()));
+      const names = wb.worksheets.map(w => w.name); assert(names.length >= 1, kind);
+      const ws = wb.worksheets[0]; const gen = String(ws.getRow(2).getCell(1).value); assert(/Generated (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), \d+ \w+ \d{4}/.test(gen), gen);
+      if (kind === 'marks') { assert.equal(ws.rowCount, 4 + 8 * 3); assert.equal(ws.getRow(4).getCell(5).value, 'CIA-1 /75'); }
+      if (kind === 'consolidated') assert.deepEqual(names, ['Attendance', 'Marks', 'Status']);
+    }
+    assert.equal((await call('admin', 'GET', 'admin/export?class_id=1&kind=csv')).status, 400);
+    assert.equal((await call('inch', 'GET', 'admin/export?class_id=1&kind=marks', null, true)).status, 403);
+  });
+  await t('parent/student/other endpoints still work', async () => {
+    assert.equal((await call('stu', 'GET', 'student/dashboard')).status, 200);
+    assert.equal((await call('stu', 'GET', 'student/exams')).status, 200);
+    assert.equal((await call('admin', 'GET', 'admin/ranklist?class_id=1')).status, 200);
+    assert.equal((await call('admin', 'GET', 'admin/summary')).status, 200);
+    assert.equal((await call('stu2', 'GET', 'student/internal')).status, 200);
+  });
+  console.log(results.join('\n')); server.close(); process.exit(process.exitCode || 0);
+})().catch(e => { console.log(results.join('\n')); console.error('FATAL', e); process.exit(1); });

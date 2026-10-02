@@ -87,7 +87,7 @@ table.agrid thead th{color:#fff;background:var(--acc3);font-weight:800;font-size
 table.agrid thead th:first-child{border-radius:12px 0 0 0;background:var(--brand)}
 table.agrid thead th:last-child{border-radius:0 12px 0 0}
 table.agrid td.dt{background:#eef0fb;font-weight:800;color:var(--brand);font-size:10px;padding:6px 2px}
-table.agrid thead th.dt{background:var(--brand);color:#fff;width:52px}
+table.agrid thead th.dt{background:var(--brand);color:#fff;width:96px}
 table.agrid tbody tr:nth-child(even) td:not(.dt){background:#f6f6fc}
 /* subject color cards */
 .scards .scard{border-radius:18px;margin:12px 14px;overflow:hidden;background:#fff;border:1.5px solid var(--line);box-shadow:0 2px 10px rgba(28,21,51,.05)}
@@ -202,6 +202,44 @@ body.dark .codebox{background:#222844}
 @keyframes sfade{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:none}}
 .patoggle .o{background:#fef3c7;color:#b45309}
 .patoggle .o.on{background:#d97706;color:#fff}
+
+/* v4.1 tables + marks workflow */
+#app.wide{max-width:1180px}
+.tblwrap{overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--card);max-height:68vh;-webkit-overflow-scrolling:touch}
+table.mg{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
+.mg th,.mg td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap;background:var(--card)}
+.mg thead th{position:sticky;top:0;background:#f1f0ff;z-index:2;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);vertical-align:top}
+body.dark .mg thead th{background:#222844}
+.mg thead tr.act th{top:var(--h1,44px);z-index:2;padding:4px 6px 8px;font-size:11px;text-transform:none}
+.mg td.nm,.mg th.nm{position:sticky;left:0;text-align:left;z-index:1;min-width:128px;max-width:160px;overflow:hidden;text-overflow:ellipsis;box-shadow:1px 0 0 var(--line)}
+.mg thead th.nm{z-index:4;background:#f1f0ff}body.dark .mg thead th.nm{background:#222844}
+.mg input.mc{width:58px;padding:7px 3px;text-align:center;font-size:14px;border-radius:9px;margin:0}
+.mg input.mc.bad{background:#fee2e2;border-color:#f87171;color:#991b1b}
+.mg input.mc.dirty{border-color:var(--brand);background:#eef0ff}body.dark .mg input.mc.dirty{background:#1f2447}
+.mg .mx{font-weight:600;color:var(--muted);text-transform:none;letter-spacing:0}
+.mg input.mxin{width:52px;padding:3px;font-size:12px;text-align:center;margin:0;display:inline-block}
+.mg tfoot td{font-weight:800;background:#fafaff;font-size:12px;color:var(--muted)}body.dark .mg tfoot td{background:#1b2036}
+.mg tbody tr:hover td{background:#f7f7ff}body.dark .mg tbody tr:hover td{background:#20253b}
+.failc{color:var(--bad);font-weight:800}
+.acts{display:flex;gap:4px;justify-content:center;margin-top:5px;flex-wrap:wrap}
+.mbtn{border:1.5px solid var(--line);background:var(--card);color:var(--brand);border-radius:9px;padding:5px 9px;font-size:11.5px;font-weight:800;cursor:pointer}
+.mbtn.pri{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;border-color:transparent}
+.steps{display:flex;gap:8px;margin-top:12px;overflow-x:auto;padding-bottom:2px}
+.step{flex:1;min-width:76px;border:1.5px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center}
+.step b{display:block;font-size:12.5px}.step span{font-size:11px;color:var(--muted);font-weight:700}
+.step.locked{background:#e7f8ee;border-color:#86efac}.step.locked span{color:#15803d}
+.step.unlocked{background:#e0e7ff;border-color:#a5b4fc}.step.unlocked span{color:#4338ca}
+body.dark .step.locked{background:#10281b}body.dark .step.unlocked{background:#1f2447}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:13.5px;font-weight:600}
+.chk span{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;font-size:12px;font-weight:800}
+.chk.ok span{background:#dcfce7;color:#15803d}.chk.no span{background:#fee2e2;color:#b91c1c}
+.tick{display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:13.5px;color:var(--ink);margin:12px 0 4px}.tick input{width:20px;height:20px;flex:none}
+.seg{display:flex;background:#eef0fb;border-radius:12px;padding:3px;margin-top:12px;gap:3px}
+.seg button{flex:1;border:none;background:transparent;padding:9px 4px;border-radius:10px;font-weight:800;font-size:13px;color:var(--muted);cursor:pointer}
+.seg button.on{background:var(--card);color:var(--brand);box-shadow:0 1px 5px rgba(28,21,51,.12)}
+body.dark .seg{background:#222844}
+.aprow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.aprow:first-of-type{border-top:none}
 </style>
 </head>
 <body>
@@ -248,8 +286,8 @@ function applyDark(){document.body.classList.toggle('dark',localStorage.getItem(
 function toggleDark(){localStorage.setItem('et_dark',localStorage.getItem('et_dark')==='1'?'0':'1');applyDark();drawerProfile=null;openDrawer();}
 applyDark();
 const homeHash = () => USER.role==='student' ? '#/home' : USER.role==='parent' ? '#/p/home' : '#/s/home';
-const fmtDate = (iso) => { if(!iso) return ''; const d=new Date(iso.length===10?iso+'T12:00:00':iso); return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); };
-const fmtD = (iso) => { const d=new Date(iso+'T12:00:00'); return d.toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}); };
+const fmtDate = (iso) => { if(!iso) return ''; const d=new Date(iso.length===10?iso+'T12:00:00':iso); return d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); };
+const fmtD = (iso) => { const d=new Date(iso+'T12:00:00'); return d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); };
 const istToday = () => new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
 const ACCENTS=['a0','a1','a2','a3','a4','a5'];
 const acc = (i) => ACCENTS[i%ACCENTS.length];
@@ -414,7 +452,7 @@ async function pageAttendance(){
       else {
         html+='<div class="card" style="padding:10px 8px"><div class="gridwrap"><table class="agrid"><thead><tr><th class="dt">Date</th>'+Array.from({length:maxHour},(_,i)=>'<th>H'+(i+1)+'</th>').join('')+'</tr></thead><tbody>';
         dates.forEach(dt=>{
-          html+='<tr><td class="dt">'+dt.slice(8,10)+'/'+dt.slice(5,7)+'<br><span style="font-size:9px;color:var(--muted)">'+new Date(dt+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short'})+'</span></td>';
+          html+='<tr><td class="dt">'+new Date(dt+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+'<br><span style="font-size:9px;color:var(--muted)">'+new Date(dt+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long'})+'</span></td>';
           for(let hr=1;hr<=maxHour;hr++){
             const r=byDate[dt][hr];
             if(r){ const L=STATUS_LETTER[r.status]||'N'; html+='<td><button class="bdg '+L+'" data-cell="'+esc(dt)+'|'+hr+'">'+L+'</button></td>'; }
@@ -523,6 +561,7 @@ async function pageResultTopic(key){
           '</div></div></div>';
       }).join('');
     }
+    if(['final','int','full','attm','sem'].includes(key)&&d.subjects.some(x=>!x.submitted))html+='<div class="card muted">&#9203; '+d.subjects.filter(x=>!x.submitted).map(x=>esc(x.name)).join(', ')+': marks are still being completed by staff. Internal total and final result appear after staff submit the subject.</div>';
     $app.innerHTML=html+bnavFor('result');
   } catch(e){ $app.innerHTML=hd('Result','',{back:true})+errPage(e)+bnavFor('result'); }
 }
@@ -801,6 +840,7 @@ async function pageSHome(){
   loading();
   try {
     const d=await api('admin/summary');
+    let pend=0;if(isAdmin()){try{pend=(await api('admin/approvals')).pending.length;}catch(e){}}
     const p=d.overall.pct;
     let html=hd('Staff Home',fmtDate(d.today))+
       '<div class="greet"><div class="av">'+initial(USER.name)+'</div><div><b>Hey, '+esc(USER.name)+'</b><span>'+roleName(USER.role)+'</span></div></div>';
@@ -810,7 +850,8 @@ async function pageSHome(){
       '<div><b style="color:'+(p==null?'var(--muted)':p>=75?'var(--ok)':'var(--bad)')+'">'+(p===null?'--':p+'%')+'</b><span>ATTENDANCE</span></div></div></div>';
     html+='<div class="card"><h3>Today\'s hours marked</h3>'+(d.markedHours.length?d.markedHours.map(h=>'<div class="drow"><span>Hour '+h.hour+'</span><b>'+h.n+' marked</b></div>').join(''):'<div class="empty">No attendance marked yet today.</div>')+'</div>';
     html+='<div class="card"><a class="btn" href="#/s/mark">Mark attendance now</a></div>';
-    html+='<div class="qgrid"><a href="#/s/marks"><span class="qi">&#9733;</span>Marks</a><a href="#/s/manage"><span class="qi">&#9881;</span>Manage</a><a href="#/s/college"><span class="qi">&#127979;</span>College</a><a href="#/s/fees"><span class="qi">&#8377;</span>Fees</a></div>';
+    if(pend)html+='<div class="card" style="border:2px solid var(--warn)"><div class="row"><b>'+pend+' marks edit request'+(pend>1?'s':'')+' waiting</b><a class="btn sm" style="margin-top:0" href="#/s/approvals">Review</a></div></div>';
+    html+='<div class="qgrid"><a href="#/s/marks"><span class="qi">&#9733;</span>Marks</a><a href="#/s/manage"><span class="qi">&#9881;</span>Manage</a><a href="#/s/college"><span class="qi">&#127979;</span>College</a><a href="#/s/fees"><span class="qi">&#8377;</span>Fees</a>'+(rank()>=2?'<a href="#/s/consol"><span class="qi">&#128202;</span>All marks</a>':'')+(isAdmin()?'<a href="#/s/approvals"><span class="qi">&#128273;</span>Requests'+(pend?' ('+pend+')':'')+'</a>':'')+'</div>';
     $app.innerHTML=html+bnavFor('s/home');
   } catch(e){ $app.innerHTML=hd('Staff Home')+errPage(e)+bnavFor('s/home'); }
 }
@@ -873,63 +914,180 @@ async function pageSMark(){
   } catch(e){ $app.innerHTML=hd('Mark Attendance')+errPage(e)+bnavFor('s/mark'); }
 }
 
-let marksSel={subject_id:0,assessment:'Internal Assessment 1'},marksCls=0;
+/* ===== v4.1 marks sheet: table entry, per-column Save & Lock, admin unlock, submit ===== */
+let msState={cls:0,subject:0,q:'',extra:false,edits:{}};
+const fmtDT=(iso)=>{if(!iso)return '';const d=new Date(iso);return d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'})+', '+d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Kolkata'});};
+const nz=(v)=>v===null||v===undefined||v==='';
+const msPill=(st,req)=>st==='locked'?(req?'<span class="pill warn">&#9203; Edit requested</span>':'<span class="pill ok">&#128274; Locked</span>'):st==='unlocked'?'<span class="pill info">&#128275; Edit access</span>':'<span class="pill grey">&#9998; Open</span>';
+function msVal(D,k,s){const e=msState.edits[k];if(e&&e[s.student_id]!==undefined)return e[s.student_id];const v=s.marks[k];return v===undefined?'':v;}
 async function pageSMarks(){
-  loading();
+  loading();$app.classList.add('wide');
   try {
     const classes=await ensureClasses();
-    if(!marksCls)marksCls=markSel.class_id||manageCls||(classes.length?classes[0].id:0);
-    const cid=marksCls;
-    const subs=await api('admin/subjects?class_id='+cid);
-    if(!marksSel.subject_id&&subs.subjects.length)marksSel.subject_id=subs.subjects[0].id;
-    const assessments=['Internal Assessment 1','Internal Assessment 2','Assignment 1','Assignment 2','Library','Practical','Model Exam'];
-    if(!subs.subjects.length){ $app.innerHTML=hd('Enter Marks')+(classes.length>1?'<div class="card" style="padding:10px 12px"><label style="margin-top:0">Class</label><select id="mcl" style="margin:0">'+classes.map(x=>'<option value="'+x.id+'"'+(x.id===cid?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>':'')+empty('No subjects in this class yet. Pick another class above, or add subjects under Manage.')+bnavFor('s/marks'); const m0=document.getElementById('mcl'); if(m0)m0.onchange=ev=>{marksCls=parseInt(ev.target.value);marksSel.subject_id=0;pageSMarks();}; return; }
-    const d=await api('admin/marks?subject_id='+marksSel.subject_id+'&assessment='+encodeURIComponent(marksSel.assessment));
-    const fixedMax=marksSel.assessment.startsWith('Assignment')?3:marksSel.assessment==='Library'?1:marksSel.assessment.startsWith('Internal Assessment')?75:null;
-    const maxDef=fixedMax||(d.students.length&&d.students[0].max_marks?d.students[0].max_marks:50);
-    let html=hd('Enter Marks',d.subject.name+' · '+d.assessment)+
-      (classes.length>1?'<div class="card" style="padding:10px 12px"><label style="margin-top:0">Class</label><select id="mcl" style="margin:0">'+classes.map(x=>'<option value="'+x.id+'"'+(x.id===cid?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>':'');
-    html+='<div class="card"><label style="margin-top:0">Subject</label><select id="msub">'+subs.subjects.map(s=>'<option value="'+s.id+'"'+(s.id===marksSel.subject_id?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select>'+
-      '<div class="row" style="gap:10px;align-items:flex-end"><div style="flex:1.4"><label>Assessment</label><select id="mass">'+assessments.map(a=>'<option'+(a===marksSel.assessment?' selected':'')+'>'+a+'</option>').join('')+'</select></div>'+
-      '<div style="flex:1"><label>Max marks</label><input id="mmax" type="number" value="'+maxDef+'" min="1" max="200"'+(fixedMax?' readonly':'')+'></div></div></div>';
-    html+='<div class="card"><h3>'+d.students.length+' students</h3>'+d.students.map(s=>'<div class="rosteritem"><div class="rinfo"><div class="rname">'+esc(s.name)+'</div><div class="rmeta">'+esc(s.reg_no)+'</div></div><input class="markinput" type="number" inputmode="decimal" min="0" max="200" step="0.5" data-sid="'+s.student_id+'" value="'+(s.marks_obtained===null||s.marks_obtained===undefined?'':parseFloat(s.marks_obtained))+'" placeholder="--"></div>').join('')+'</div>';
-    html+='<div class="card"><h3>Scan marks sheet photo</h3><div class="muted" style="margin-bottom:8px">Photo of the marks list - detected numbers fill the boxes below in order. Review before saving.</div><input id="ocrfile" type="file" accept="image/png,image/jpeg,image/webp"><button class="btn ghost" id="ocrgo">Scan photo</button><div id="ocrmsg"></div></div>'+
-      '<div class="card"><button class="btn" id="savemarks">Save marks</button><div id="mmsg"></div></div>';
+    if(!msState.cls)msState.cls=markSel.class_id||manageCls||(classes.length?classes[0].id:0);
+    const subs=(await api('admin/subjects?class_id='+msState.cls)).subjects;
+    const clsSel=classes.length>1?'<label style="margin-top:0">Class</label><select id="mcl">'+classes.map(x=>'<option value="'+x.id+'"'+(x.id===msState.cls?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select>':'';
+    if(!subs.length){ $app.innerHTML=hd('Marks Sheet')+'<div class="card">'+clsSel+'</div>'+empty('No subjects in this class yet. Add subjects under Manage.')+bnavFor('s/marks');const m=document.getElementById('mcl');if(m)m.onchange=e=>{msState.cls=parseInt(e.target.value);msState.subject=0;msState.edits={};pageSMarks();};return; }
+    if(!subs.some(s=>s.id===msState.subject))msState.subject=subs[0].id;
+    const D=await api('admin/marksheet?subject_id='+msState.subject);
+    const admin=isAdmin();
+    const sub=D.subject, A=D.assessments, S=D.sheets;
+    const shown=A.filter(a=>a.core||msState.extra);
+    const q=msState.q.trim().toLowerCase();
+    const rows=D.students.filter(s=>!q||s.name.toLowerCase().includes(q)||String(s.reg_no).toLowerCase().includes(q)||String(s.roll_no||'').toLowerCase().includes(q));
+    const maxOf=(a)=>a.max!==null?a.max:(S[a.key].max||50);
+    /* progress chips */
+    const coreA=A.filter(a=>a.core);
+    const doneN=coreA.filter(a=>S[a.key].status==='locked').length;
+    let html=hd('Marks Sheet',sub.name+' · '+sub.class_name);
+    html+='<div class="card">'+clsSel+'<label'+(clsSel?'':' style="margin-top:0"')+'>Subject</label><select id="msub">'+subs.map(s=>'<option value="'+s.id+'"'+(s.id===msState.subject?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select>'+
+      '<div class="steps">'+coreA.map(a=>'<div class="step '+S[a.key].status+'"><b>'+a.short+'</b><span>'+(S[a.key].status==='locked'?'&#128274; Locked':S[a.key].status==='unlocked'?'&#128275; Editing':'&#9998; Open')+'</span></div>').join('')+
+      '<div class="step '+(D.submission.status==='submitted'?'locked':'open')+'"><b>Result</b><span>'+(D.submission.status==='submitted'?'&#10004; Generated':'Waiting')+'</span></div></div>'+
+      '<div class="muted" style="margin-top:8px">'+doneN+' of '+coreA.length+' columns locked. Type marks in a column, press <b>Save</b> to keep a draft or <b>Lock</b> to save the whole column. A locked column can only be edited when the admin gives access.</div></div>';
+    html+='<div class="card" style="padding:12px"><div class="row" style="gap:8px"><input id="msq" type="search" placeholder="Search name, reg no or roll no" value="'+esc(msState.q)+'" style="flex:1;margin:0"><button class="btn sm ghost" id="msx" style="margin-top:0">'+(msState.extra?'Hide':'Show')+' Practical / Model</button></div><div id="msmsg" style="margin-top:8px"></div>'+
+      '<div class="tblwrap" style="margin-top:10px"><table class="mg"><thead><tr><th class="nm">Student</th>'+shown.map(a=>'<th>'+a.short+'<br><span class="mx">/ '+(a.max!==null?a.max:'<input class="mxin" id="mx_'+a.key.replace(/\W/g,'')+'" type="number" min="1" max="200" value="'+maxOf(a)+'"'+(S[a.key].status==='locked'?' disabled':'')+'>')+'</span></th>').join('')+'<th>Att %</th><th>Internal<br><span class="mx">/ 25</span></th></tr>'+
+      '<tr class="act"><th class="nm"></th>'+shown.map(a=>{const st=S[a.key].status,i=A.indexOf(a);let b='';
+        if(st==='open')b='<button class="mbtn" data-act="draft" data-i="'+i+'">Save</button><button class="mbtn pri" data-act="lock" data-i="'+i+'">Lock</button>';
+        else if(st==='unlocked')b='<button class="mbtn pri" data-act="lock" data-i="'+i+'">Save &amp; Lock</button>'+(admin?'<button class="mbtn" data-act="relock" data-i="'+i+'">Cancel</button>':'');
+        else b=admin?'<button class="mbtn" data-act="grant" data-i="'+i+'">Unlock</button>':(S[a.key].request?'':'<button class="mbtn" data-act="request" data-i="'+i+'">Request edit</button>');
+        return '<th>'+msPill(st,!!S[a.key].request)+'<div class="acts">'+b+'</div></th>';}).join('')+'<th></th><th></th></tr></thead><tbody>'+
+      rows.map((s,ri)=>'<tr><td class="nm"><b>'+esc(s.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(s.reg_no)+'</span></td>'+shown.map(a=>{const i=A.indexOf(a),st=S[a.key].status,v=msVal(D,a.key,s);
+        if(st==='locked')return '<td class="'+(a.key.startsWith('Internal')&&v!==''&&v<35?'failc':'')+'">'+(v===''?'-':v)+'</td>';
+        return '<td><input class="mc" inputmode="decimal" data-i="'+i+'" data-sid="'+s.student_id+'" data-r="'+ri+'" value="'+esc(v)+'" placeholder="-" aria-label="'+esc(s.name+' '+a.short)+'"></td>';}).join('')+
+        '<td>'+(s.att.total?Math.round(s.att.present/s.att.total*1000)/10+'%':'-')+'</td><td><b>'+(s.internal===null?'-':s.internal.toFixed(2))+'</b></td></tr>').join('')+
+      (rows.length?'':'<tr><td class="nm">No match</td><td colspan="'+(shown.length+2)+'"></td></tr>')+'</tbody><tfoot id="msfoot"></tfoot></table></div>'+
+      '<div class="muted" style="margin-top:8px">Tip: press Enter to move down a column. You can paste a whole column from Excel into the first box. Enter 0 for an absent student, every row must be filled before Lock.</div></div>';
+    /* submit panel */
+    const R=D.readiness,sb=D.submission;
+    const ck=(ok,t)=>'<div class="chk '+(ok?'ok':'no')+'"><span>'+(ok?'&#10004;':'&#10006;')+'</span>'+t+'</div>';
+    html+='<div class="card"><h3>Final result</h3>';
+    if(sb.status==='submitted'){
+      html+='<div class="ok">Final result generated'+(sb.at?' on '+esc(fmtDT(sb.at)):'')+(sb.by?' by '+esc(sb.by):'')+'. Students can see it now.</div>'+(admin?'<button class="btn danger" id="msreopen">Reopen (admin)</button>':'<div class="muted" style="margin-top:8px">To change anything, request edit access on a column. The admin approves, and you submit again.</div>');
+    } else {
+      html+=ck(!R.notLocked.length,'CIA-1, CIA-2, Assignments and Library columns saved &amp; locked'+(R.notLocked.length?' (pending: '+R.notLocked.map(k=>A.find(a=>a.key===k).short).join(', ')+')':''))+
+        ck(!R.incomplete.length,'Every student has a mark in each column')+ck(!R.studentsWithoutAttendance,'Attendance recorded for every student'+(R.studentsWithoutAttendance?' ('+R.studentsWithoutAttendance+' missing)':''))+
+        '<label class="tick"><input type="checkbox" id="msatt"> I confirm attendance for this subject is complete</label>'+
+        '<button class="btn" id="mssubmit"'+(R.ready?'':' disabled')+'>Submit &amp; generate final result</button>'+
+        '<div class="muted" style="margin-top:8px">Students see the internal total and final result only after you submit. Attendance is frozen at this moment.</div><div id="mssm"></div>';
+    }
+    html+='</div>';
     $app.innerHTML=html+bnavFor('s/marks');
-    const mcl=document.getElementById('mcl'); if(mcl)mcl.onchange=e=>{marksCls=parseInt(e.target.value);marksSel.subject_id=0;pageSMarks();};
-    document.getElementById('msub').onchange=e=>{marksSel.subject_id=parseInt(e.target.value);pageSMarks();};
-    document.getElementById('mass').onchange=e=>{marksSel.assessment=e.target.value;pageSMarks();};
-    document.getElementById('ocrgo').onclick=async()=>{
-      const f=document.getElementById('ocrfile').files[0],msg=document.getElementById('ocrmsg');
-      if(!f){msg.innerHTML='<div class="err" style="margin-top:8px">Choose a photo first</div>';return;}
-      msg.innerHTML='<div class="muted" style="margin-top:8px">Loading scanner...</div>';
-      try{
-        if(!window.Tesseract){await new Promise((ok,bad)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=ok;sc.onerror=()=>bad(new Error('x'));document.head.appendChild(sc);});}
-      }catch(e){msg.innerHTML='<div class="err" style="margin-top:8px">Photo scanning is unavailable right now (needs internet). Please enter marks manually.</div>';return;}
-      msg.innerHTML='<div class="muted" style="margin-top:8px">Reading photo... this can take 20-30 seconds.</div>';
-      try{
-        const r=await Tesseract.recognize(f,'eng');
-        const nums=(r.data.text.match(/\d+(\.\d+)?/g)||[]).map(Number).filter(n=>n>=0&&n<=200);
-        const inputs=[...document.querySelectorAll('.markinput')];
-        let filled=0;
-        inputs.forEach((inp,i)=>{ if(nums[i]!==undefined){ inp.value=nums[i]; filled++; } });
-        msg.innerHTML='<div class="ok" style="margin-top:8px">Filled '+filled+' mark boxes from the photo. Check them, then Save marks.</div>';
-      }catch(e){ msg.innerHTML='<div class="err" style="margin-top:8px">Could not read this photo. Try a clearer, straight photo or enter marks manually.</div>'; }
+    /* ---- wiring ---- */
+    const msg=(h)=>{const m=document.getElementById('msmsg');if(m){m.innerHTML=h;m.scrollIntoView({block:'nearest'});}};
+    const errm=(t)=>msg('<div class="err">'+esc(t)+'</div>'),okm=(t)=>msg('<div class="ok">'+esc(t)+'</div>');
+    const guard=()=>{const dirty=Object.values(msState.edits).some(c=>Object.keys(c).length);return !dirty||confirm('You have unsaved typing on this sheet. Leave and lose it?');};
+    const mcl=document.getElementById('mcl');if(mcl)mcl.onchange=e=>{if(!guard()){e.target.value=msState.cls;return;}msState.cls=parseInt(e.target.value);msState.subject=0;msState.edits={};pageSMarks();};
+    document.getElementById('msub').onchange=e=>{if(!guard()){e.target.value=msState.subject;return;}msState.subject=parseInt(e.target.value);msState.edits={};pageSMarks();};
+    document.getElementById('msx').onclick=()=>{msState.extra=!msState.extra;pageSMarks();};
+    const sq=document.getElementById('msq');sq.oninput=()=>{msState.q=sq.value;clearTimeout(window._msqt);window._msqt=setTimeout(()=>{pageSMarks().then(()=>{const n=document.getElementById('msq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}});},350);};
+    const inputs=[...document.querySelectorAll('.mg input.mc')];
+    const stats=()=>{
+      const foot=document.getElementById('msfoot');if(!foot)return;
+      const cells=shown.map(a=>{const i=A.indexOf(a);let vals=D.students.map(s=>{const v=msVal(D,a.key,s);return nz(v)?null:Number(v);}).filter(v=>v!==null&&!isNaN(v));
+        if(!vals.length)return ['-','-','-','-'];const avg=vals.reduce((x,y)=>x+y,0)/vals.length;const pass=a.key.startsWith('Internal')?Math.round(vals.filter(v=>v>=D.cfg.cia_pass).length/vals.length*100)+'%':'-';
+        return [(Math.round(avg*10)/10),Math.max(...vals),Math.min(...vals),pass];});
+      foot.innerHTML=['Average','Highest','Lowest','Pass %'].map((l,r)=>'<tr><td class="nm">'+l+'</td>'+cells.map(c=>'<td>'+c[r]+'</td>').join('')+'<td></td><td></td></tr>').join('');
     };
-    document.getElementById('savemarks').onclick=async e=>{
-      const btn=e.target;btn.disabled=true;btn.textContent='Saving...';
-      const msg=document.getElementById('mmsg');
-      const maxMarks=parseInt(document.getElementById('mmax').value||'50');
-      const records=[];
-      document.querySelectorAll('.markinput').forEach(i=>{ if(i.value!=='')records.push({student_id:parseInt(i.getAttribute('data-sid')),marks:parseFloat(i.value)}); });
-      try {
-        const r=await api('admin/marks',{method:'POST',body:{subject_id:marksSel.subject_id,assessment:marksSel.assessment,max_marks:maxMarks,records}});
-        msg.innerHTML='<div class="ok" style="margin-top:10px">Saved marks for '+r.saved+' students</div>';
-        btn.textContent='Update marks';btn.disabled=false;
-      } catch(err){ msg.innerHTML='<div class="err" style="margin-top:10px">'+esc(err.message)+'</div>';btn.textContent='Save marks';btn.disabled=false; }
+    const paint=(inp)=>{const a=A[+inp.dataset.i];const mx=a.max!==null?a.max:(Number((document.getElementById('mx_'+a.key.replace(/\W/g,''))||{}).value)||200);const v=inp.value;inp.classList.toggle('bad',v!==''&&(isNaN(Number(v))||Number(v)<0||Number(v)>mx));inp.classList.toggle('dirty',(msState.edits[a.key]||{})[inp.dataset.sid]!==undefined);};
+    const setv=(inp,v)=>{const a=A[+inp.dataset.i];if(inp.value!==v)inp.value=v;(msState.edits[a.key]=msState.edits[a.key]||{})[inp.dataset.sid]=v;paint(inp);};
+    inputs.forEach(inp=>{paint(inp);
+      inp.oninput=()=>{setv(inp,inp.value.replace(/[^0-9.]/g,''));stats();};
+      inp.onkeydown=e=>{if(e.key==='Enter'||e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const same=inputs.filter(x=>x.dataset.i===inp.dataset.i);const p=same.indexOf(inp);const n=same[p+(e.key==='ArrowUp'?-1:1)];if(n){n.focus();n.select();}}};
+      inp.onpaste=e=>{const t=(e.clipboardData||window.clipboardData).getData('text');if(/[\n\t]/.test(t.trim())){e.preventDefault();const same=inputs.filter(x=>x.dataset.i===inp.dataset.i);let p=same.indexOf(inp);t.trim().split(/\r?\n/).forEach(line=>{const v=line.split('\t')[0].trim().replace(/[^0-9.]/g,'');if(same[p]){setv(same[p],v);p++;}});stats();}};
+    });
+    stats();
+    const mgt=document.querySelector('table.mg');if(mgt){const r1=mgt.querySelector('thead tr');if(r1)mgt.style.setProperty('--h1',r1.getBoundingClientRect().height+'px');}
+    const doSave=async(i,action)=>{
+      const a=A[i];const body={subject_id:msState.subject,assessment:a.key,action,records:D.students.map(s=>({student_id:s.student_id,marks:msVal(D,a.key,s)}))};
+      if(a.max===null)body.max_marks=Number((document.getElementById('mx_'+a.key.replace(/\W/g,''))||{}).value);
+      try{const r=await api('admin/marksheet',{method:'POST',body});delete msState.edits[a.key];closeSheet();await pageSMarks();okm(action==='lock'?a.short+' saved and locked ('+r.saved+' marks)':a.short+' draft saved ('+r.saved+' marks)');}
+      catch(e){closeSheet();errm(e.message);}
     };
-  } catch(e){ $app.innerHTML=hd('Enter Marks')+errPage(e)+bnavFor('s/marks'); }
+    document.querySelectorAll('.mbtn').forEach(b=>b.onclick=async()=>{
+      const i=+b.dataset.i,a=A[i],act=b.dataset.act;
+      if(act==='draft')return doSave(i,'draft');
+      if(act==='lock'){
+        const blanks=D.students.filter(s=>nz(msVal(D,a.key,s))).length;
+        if(blanks)return errm(blanks+' row'+(blanks>1?'s are':' is')+' empty in '+a.short+'. Fill every row (0 for absent), then lock.');
+        const bad=inputs.filter(x=>x.dataset.i==String(i)&&x.classList.contains('bad')).length;if(bad)return errm('Fix the red boxes first. Marks must be between 0 and the maximum.');
+        openSheet('<h3 style="margin:4px 0 8px">Lock '+esc(a.short)+'?</h3><div class="muted">All '+D.students.length+' marks in <b>'+esc(a.short)+'</b> for '+esc(sub.name)+' will be saved. After this nobody can change them unless the admin gives edit access.</div><div class="row" style="gap:10px;margin-top:12px"><button class="btn ghost" id="shno">Cancel</button><button class="btn" id="shyes">Save &amp; Lock</button></div>');
+        document.getElementById('shno').onclick=closeSheet;document.getElementById('shyes').onclick=function(){this.disabled=true;doSave(i,'lock');};return;
+      }
+      if(act==='request'){
+        openSheet('<h3 style="margin:4px 0 8px">Ask admin to unlock '+esc(a.short)+'</h3><label style="margin-top:0">Reason</label><textarea id="shreason" rows="3" maxlength="300" placeholder="Example: one mark was typed wrong"></textarea><div id="sherr"></div><div class="row" style="gap:10px;margin-top:12px"><button class="btn ghost" id="shno">Cancel</button><button class="btn" id="shyes">Send request</button></div>');
+        document.getElementById('shno').onclick=closeSheet;
+        document.getElementById('shyes').onclick=async()=>{try{await api('admin/sheet-access',{method:'POST',body:{subject_id:msState.subject,assessment:a.key,action:'request',reason:document.getElementById('shreason').value}});closeSheet();await pageSMarks();okm('Request sent to the admin for '+a.short);}catch(e){document.getElementById('sherr').innerHTML='<div class="err" style="margin-top:8px">'+esc(e.message)+'</div>';}};return;
+      }
+      try{const r=await api('admin/sheet-access',{method:'POST',body:{subject_id:msState.subject,assessment:a.key,action:act==='grant'?'grant':'relock'}});await pageSMarks();okm(act==='grant'?a.short+' unlocked for editing.'+(r.reopened?' The final result was withdrawn until staff submit again.':''):a.short+' locked again');}catch(e){errm(e.message);}
+    });
+    const sbn=document.getElementById('mssubmit');
+    if(sbn)sbn.onclick=async()=>{const m=document.getElementById('mssm');try{sbn.disabled=true;await api('admin/subject-submit',{method:'POST',body:{subject_id:msState.subject,action:'submit',confirm_attendance:document.getElementById('msatt').checked}});await pageSMarks();okm('Submitted. Final result generated for '+sub.name+'.');}catch(e){sbn.disabled=!R.ready;m.innerHTML='<div class="err" style="margin-top:8px">'+esc(e.message)+'</div>';}};
+    const rb=document.getElementById('msreopen');
+    if(rb)rb.onclick=async()=>{try{await api('admin/subject-submit',{method:'POST',body:{subject_id:msState.subject,action:'reopen'}});await pageSMarks();okm('Reopened. Staff can submit again.');}catch(e){errm(e.message);}};
+  } catch(e){ $app.innerHTML=hd('Marks Sheet')+errPage(e)+bnavFor('s/marks'); }
 }
+/* ===== consolidated view (admin) ===== */
+let csState={cls:0,tab:'status',subject:0};
+async function pageConsol(){
+  loading();$app.classList.add('wide');
+  try{
+    const classes=await ensureClasses();
+    if(!csState.cls)csState.cls=markSel.class_id||manageCls||(classes.length?classes[0].id:0);
+    const D=await api('admin/consolidated?class_id='+csState.cls);
+    if(!D.subjects.some(s=>s.id===csState.subject))csState.subject=D.subjects.length?D.subjects[0].id:0;
+    const A=D.assessments,cfg=D.cfg;
+    const tabs=[['status','Status'],['marks','Marks'],['att','Attendance'],['final','Final']];
+    let html=hd('Consolidated',D.class.name);
+    html+='<div class="card"><label style="margin-top:0">Class</label><select id="ccl">'+classes.map(x=>'<option value="'+x.id+'"'+(x.id===csState.cls?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select>'+
+      '<div class="seg">'+tabs.map(t=>'<button data-tab="'+t[0]+'" class="'+(csState.tab===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>'+
+      '<button class="btn ghost sm" id="cxl" style="margin-top:10px">Download Excel (.xlsx)</button><span id="cxm" class="muted" style="margin-left:8px"></span></div>';
+    const pct=(a)=>a.total?Math.round(a.present/a.total*1000)/10:null;
+    const cellP=(p)=>p===null?'-':'<span class="'+(p<75?'failc':'')+'">'+p+'%</span>';
+    let tbl='';
+    if(!D.subjects.length)tbl='<div class="empty">No subjects in this class.</div>';
+    else if(csState.tab==='status'){
+      tbl='<div class="tblwrap"><table class="mg"><thead><tr><th class="nm">Subject</th>'+A.map(a=>'<th>'+a.short+'</th>').join('')+'<th>Result</th></tr></thead><tbody>'+D.subjects.map(s=>'<tr><td class="nm"><b>'+esc(s.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(s.code)+'</span></td>'+A.map(a=>'<td>'+(s.sheets[a.key].requested?'<span class="pill warn">Requested</span>':s.sheets[a.key].status==='locked'?'<span class="pill ok">Locked</span>':s.sheets[a.key].status==='unlocked'?'<span class="pill info">Edit access</span>':'<span class="pill grey">Open</span>')+'</td>').join('')+'<td>'+(s.submitted?'<span class="pill ok">Generated</span>':'<span class="pill grey">Waiting</span>')+'</td></tr>').join('')+'</tbody></table></div>';
+    } else if(csState.tab==='marks'){
+      const s=D.subjects.find(x=>x.id===csState.subject);
+      tbl='<label style="margin-top:0">Subject</label><select id="csub">'+D.subjects.map(x=>'<option value="'+x.id+'"'+(x.id===csState.subject?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select><div class="tblwrap" style="margin-top:10px"><table class="mg"><thead><tr><th class="nm">Student</th>'+A.filter(a=>a.core).map(a=>'<th>'+a.short+'<br><span class="mx">'+(s.sheets[a.key].status==='locked'?'&#128274;':s.sheets[a.key].status==='unlocked'?'&#128275;':'&#9998;')+' / '+a.max+'</span></th>').join('')+'<th>Att %</th><th>Internal<br><span class="mx">/ 25</span></th><th>Result</th></tr></thead><tbody>'+
+        D.students.map(st=>{const p=st.per[s.id];return '<tr><td class="nm"><b>'+esc(st.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(st.reg_no)+'</span></td>'+A.filter(a=>a.core).map(a=>{const v=p.marks[a.key];return '<td class="'+(a.key.startsWith('Internal')&&v!==undefined&&v<cfg.cia_pass?'failc':'')+'">'+(v===undefined?'-':v)+'</td>';}).join('')+'<td>'+cellP(pct(p.att))+'</td><td><b>'+(p.internal===null?'-':p.internal.toFixed(2))+'</b></td><td>'+(s.submitted?(p.final!==null&&p.final>=cfg.internal_pass?'<span class="pill ok">Internal pass</span>':'<span class="pill bad">Below pass</span>'):'<span class="pill grey">Waiting</span>')+'</td></tr>';}).join('')+'</tbody></table></div>';
+    } else if(csState.tab==='att'){
+      tbl='<div class="tblwrap"><table class="mg"><thead><tr><th class="nm">Student</th>'+D.subjects.map(s=>'<th>'+esc(s.code)+'<br><span class="mx">'+esc(s.name.slice(0,14))+'</span></th>').join('')+'<th>Overall</th></tr></thead><tbody>'+D.students.map(st=>'<tr><td class="nm"><b>'+esc(st.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(st.reg_no)+'</span></td>'+D.subjects.map(s=>'<td>'+cellP(pct(st.per[s.id].att))+'</td>').join('')+'<td><b>'+cellP(st.attPct)+'</b></td></tr>').join('')+'</tbody></table></div><div class="muted" style="margin-top:8px">Red means below 75%.</div>';
+    } else {
+      tbl='<div class="tblwrap"><table class="mg"><thead><tr><th class="nm">Student</th>'+D.subjects.map(s=>'<th>'+esc(s.code)+'<br><span class="mx">'+(s.submitted?'/ 25':'waiting')+'</span></th>').join('')+'</tr></thead><tbody>'+D.students.map(st=>'<tr><td class="nm"><b>'+esc(st.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(st.reg_no)+'</span></td>'+D.subjects.map(s=>{const f=st.per[s.id].final;return '<td>'+(f===null?'-':'<span class="'+(f<cfg.internal_pass?'failc':'')+'">'+f.toFixed(2)+'</span>')+'</td>';}).join('')+'</tr>').join('')+'</tbody></table></div><div class="muted" style="margin-top:8px">Internal total out of 25. A subject shows numbers only after staff submit it.</div>';
+    }
+    html+='<div class="card">'+tbl+'</div>';
+    $app.innerHTML=html+bnavFor('more');
+    document.getElementById('ccl').onchange=e=>{csState.cls=parseInt(e.target.value);csState.subject=0;pageConsol();};
+    document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{csState.tab=b.dataset.tab;pageConsol();});
+    const cs=document.getElementById('csub');if(cs)cs.onchange=e=>{csState.subject=parseInt(e.target.value);pageConsol();};
+    document.getElementById('cxl').onclick=()=>downloadXlsx(csState.cls,'consolidated','cxm');
+  }catch(e){$app.innerHTML=hd('Consolidated')+errPage(e)+bnavFor('more');}
+}
+async function downloadXlsx(cid,kind,msgId){
+  const m=msgId&&document.getElementById(msgId);
+  try{const res=await fetch('/api/admin/export?class_id='+cid+'&kind='+kind,{headers:{Authorization:'Bearer '+TOKEN}});if(!res.ok)throw new Error((await res.json().catch(()=>({}))).error||'Export failed');const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=kind+'-class-'+cid+'.xlsx';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);if(m)m.textContent='Downloaded';}
+  catch(e){if(m)m.textContent=e.message;else alert(e.message);}
+}
+/* ===== admin approvals ===== */
+async function pageApprovals(){
+  loading();$app.classList.add('wide');
+  try{
+    const d=await api('admin/approvals');
+    let html=hd('Edit Requests','Marks columns waiting for you');
+    html+='<div id="apmsg"></div>';
+    html+='<div class="card"><h3>Waiting for approval ('+d.pending.length+')</h3>'+(d.pending.length?d.pending.map((p,i)=>'<div class="aprow"><div><b>'+esc(p.subject)+' &middot; '+esc(p.assessment)+'</b><div class="muted">'+esc(p.class_name)+' &middot; '+esc(p.requested_by||'Staff')+' &middot; '+esc(fmtDT(p.at))+'</div><div style="margin-top:4px">&ldquo;'+esc(p.reason)+'&rdquo;</div></div><div class="row" style="gap:8px"><button class="btn sm" data-ap="grant" data-i="'+i+'">Give access</button><button class="btn sm ghost" data-ap="deny" data-i="'+i+'">Deny</button></div></div>').join(''):'<div class="empty">No pending requests.</div>')+'</div>';
+    html+='<div class="card"><h3>Open for editing now ('+d.unlocked.length+')</h3>'+(d.unlocked.length?d.unlocked.map((p,i)=>'<div class="aprow"><div><b>'+esc(p.subject)+' &middot; '+esc(p.assessment)+'</b><div class="muted">'+esc(p.class_name)+' &middot; since '+esc(fmtDT(p.at))+'</div></div><button class="btn sm ghost" data-ap="relock" data-j="'+i+'">Lock again</button></div>').join(''):'<div class="empty">Nothing is open.</div>')+'</div>';
+    html+='<div class="card"><h3>Recent activity</h3>'+(d.log.length?d.log.map(l=>'<div class="aprow" style="padding:8px 0"><div><b style="font-size:13px">'+esc(l.action)+'</b><div class="muted">'+esc(l.subject||'')+(l.assessment&&l.assessment!=='-'?' &middot; '+esc(l.assessment):'')+' &middot; '+esc(l.by_name||'')+'<br>'+esc(fmtDT(l.at))+(l.note?' &middot; '+esc(l.note):'')+'</div></div></div>').join(''):'<div class="empty">No activity yet.</div>')+'</div>';
+    $app.innerHTML=html+bnavFor('more');
+    document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=async()=>{
+      const ap=b.dataset.ap,row=ap==='relock'?d.unlocked[+b.dataset.j]:d.pending[+b.dataset.i];b.disabled=true;
+      try{const r=await api('admin/sheet-access',{method:'POST',body:{subject_id:row.subject_id,assessment:row.assessment,action:ap}});await pageApprovals();document.getElementById('apmsg').innerHTML='<div class="ok" style="margin:12px 14px">'+(ap==='grant'?'Access given for '+esc(row.assessment)+'.'+(r.reopened?' Final result withdrawn until staff submit again.':''):ap==='deny'?'Request denied.':'Locked again.')+'</div>';}
+      catch(e){b.disabled=false;document.getElementById('apmsg').innerHTML='<div class="err" style="margin:12px 14px">'+esc(e.message)+'</div>';}
+    });
+  }catch(e){$app.innerHTML=hd('Edit Requests')+errPage(e)+bnavFor('more');}
+}
+
 /* ----- staff manage (students / subjects / exams) ----- */
 let manageTab='students',manageCls=0;
 async function pageSManage(){
@@ -1035,13 +1193,13 @@ async function pageSCollege(){
     html+='<div class="card"><h3>My staff profile</h3>'+field('stitle','Designation','text','placeholder="Assistant Professor"')+field('photo','Staff photo HTTPS URL','url','placeholder="https://..."')+'<button class="btn" id="savestaff">Save my staff profile</button></div>';
     html+='<div class="card"><h3>Subject and syllabus</h3>'+selectF('ss','Subject',ss)+selectF('teach','Staff','<option value="">Not assigned</option>'+staff)+'<label for="syllabus">Syllabus</label><textarea id="syllabus" rows="5"></textarea><button class="btn" id="savesubject">Save subject details</button><label for="syllabusfile">Syllabus file (PDF/image, max 900 KB)</label><input id="syllabusfile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp"><button class="btn ghost" id="uploadsyllabus">Upload syllabus file</button></div>';
     html+='<div class="card"><h3>College calendar</h3>'+selectF('cc','Class',c)+field('cd','Date','date')+field('ct','Event title')+field('cdesc','Details')+'<button class="btn" id="saveevent">Add event</button><label for="calendarfile">Calendar file (PDF/image, max 900 KB)</label><input id="calendarfile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp"><button class="btn ghost" id="uploadcalendar">Upload calendar</button></div>';
-    html+='<div class="card"><h3>Data export (Excel / CSV)</h3><div class="muted" style="margin-bottom:8px">Downloads open in Excel.</div><button class="btn ghost" id="expatt">Export attendance CSV</button><button class="btn ghost" id="expmarks">Export marks CSV</button></div><div class="card" id="actionmsg"></div>';
+    html+='<div class="card"><h3>Data export (Excel)</h3><div class="muted" style="margin-bottom:8px">Downloads open in Excel (.xlsx).</div><button class="btn ghost" id="expatt">Export attendance (.xlsx)</button><button class="btn ghost" id="expmarks">Export marks (.xlsx)</button></div><div class="card" id="actionmsg"></div>';
     $app.innerHTML=html+bnavFor('');
     document.getElementById('saveperiod').onclick=()=>saveCollege('timetable',{class_id:val('tc'),weekday:val('weekday'),hour:val('hour'),subject_id:val('ts')},'Period saved');
     document.getElementById('saveday').onclick=()=>saveCollege('day_order',{class_id:val('dc'),date:val('dd'),day_order:val('do')},'Day order saved');
     document.getElementById('savestaff').onclick=()=>saveCollege('staff',{title:val('stitle'),photo_url:val('photo')},'Staff profile saved');
     document.getElementById('savesubject').onclick=()=>saveCollege('subject',{subject_id:val('ss'),staff_user_id:val('teach'),syllabus:val('syllabus')},'Syllabus saved');
-    const dlCsv=async(kind)=>{try{const res=await fetch('/api/admin/export?class_id='+cid+'&kind='+kind,{headers:{Authorization:'Bearer '+TOKEN}});if(!res.ok)throw new Error((await res.json()).error||'Export failed');const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=kind+'-class-'+cid+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch(e){alert(e.message);}};
+    const dlCsv=(kind)=>downloadXlsx(cid,kind,null);
     document.getElementById('expatt').onclick=()=>dlCsv('attendance');
     document.getElementById('expmarks').onclick=()=>dlCsv('marks');
     document.getElementById('uploadsyllabus').onclick=()=>uploadFile('syllabus',Number(val('ss')),null);
@@ -1120,7 +1278,7 @@ async function profileDetails(){
 function pageSMore(){
   const menu=[
     ['#/s/mark','Mark Attendance','Hour-wise present / absent','&#9998;'],
-    ['#/s/marks','Enter Marks','CIA, assignments, library, practical','&#9733;'],
+    ['#/s/marks','Marks Sheet','Table entry: save and lock CIA-1, CIA-2, internals','&#9733;'],
     ['#/s/manage','Students & Subjects','Add students, subjects, exams','&#9881;'],
     ['#/s/college','College Records','Timetable, day order, syllabus','&#127979;'],
     ['#/s/library','Library Desk','Catalog, loans and returns','&#128218;'],
@@ -1136,6 +1294,8 @@ function pageSMore(){
     ['#/s/seating','Seating Plan','Exam hall arrangement','&#128186;'],
     ['#/profile','My Profile','Details and logout','&#128100;']
   ];
+  if(rank()>=2)menu.splice(2,0,['#/s/consol','Consolidated View','All marks and attendance in tables, Excel download','&#128202;']);
+  if(isAdmin())menu.splice(3,0,['#/s/approvals','Edit Requests','Approve staff requests to change locked marks','&#128273;']);
   if(isAdmin()){
     menu.push(['#/a/logic','Marking Logic & Settings','Weights, pass marks, UPI (admin)','&#9881;']);
     menu.push(['#/a/students','View a Student','Full record of any student (admin)','&#128101;']);
@@ -1194,7 +1354,7 @@ async function pageAStudents(){
         if(dates.length){
           const maxHour=Math.max(5,...v.history.map(r=>r.hour));
           h+='<div class="card"><h3>Recent day-wise attendance</h3><div class="gridwrap"><table class="agrid"><thead><tr><th class="dt">Date</th>'+Array.from({length:maxHour},(_,i)=>'<th>H'+(i+1)+'</th>').join('')+'</tr></thead><tbody>';
-          dates.forEach(dt=>{h+='<tr><td class="dt">'+dt.slice(8,10)+'/'+dt.slice(5,7)+'<br><span style="font-size:9px;color:var(--muted)">'+new Date(dt+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short'})+'</span></td>';for(let hr=1;hr<=maxHour;hr++){const r=byDate[dt][hr];h+='<td><span class="bdg '+(r?(STATUS_LETTER[r.status]||'N'):'N')+'" style="cursor:default">'+(r?(STATUS_LETTER[r.status]||'N'):'N')+'</span></td>';}h+='</tr>';});
+          dates.forEach(dt=>{h+='<tr><td class="dt">'+new Date(dt+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+'<br><span style="font-size:9px;color:var(--muted)">'+new Date(dt+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long'})+'</span></td>';for(let hr=1;hr<=maxHour;hr++){const r=byDate[dt][hr];h+='<td><span class="bdg '+(r?(STATUS_LETTER[r.status]||'N'):'N')+'" style="cursor:default">'+(r?(STATUS_LETTER[r.status]||'N'):'N')+'</span></td>';}h+='</tr>';});
           h+='</tbody></table></div></div>';
         }
         out.innerHTML=h;
@@ -1585,6 +1745,7 @@ async function pageSSeating(){
 }
 
 function route(){
+  $app.classList.remove('wide');
   if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
   closeDrawer();closeSheet();
   const h=(location.hash||'#/login').slice(2);
@@ -1612,6 +1773,8 @@ function route(){
     if(h==='absences')return pageAbsences();
   }
   /* staff+admin routes */
+  if(h==='s/consol'){ if(rank()<2){ location.hash=homeHash(); return; } return pageConsol(); }
+  if(h==='s/approvals'){ if(rank()<3){ location.hash=homeHash(); return; } return pageApprovals(); }
   const staffRoutes=['s/home','s/mark','s/marks','s/manage','s/college','s/library','s/semester','s/fees'];
   if(staffRoutes.includes(h)){
     if(rank()<1){ location.hash='#/home'; return; }

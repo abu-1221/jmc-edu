@@ -1,0 +1,4 @@
+node_modules
+.vercel
+test/shots
+public/JMC-EDU.apk
