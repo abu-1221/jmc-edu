@@ -1458,8 +1458,6 @@ module.exports = async (req, res) => {
           const rows = await sql`SELECT u.id,u.name,u.mobile,u.role,p.title,p.department_id,d.name AS dept,st.reg_no,c.name AS class_name FROM users u LEFT JOIN staff_profiles p ON p.user_id=u.id LEFT JOIN departments d ON d.id=p.department_id LEFT JOIN students st ON st.user_id=u.id LEFT JOIN classes c ON c.id=st.class_id ORDER BY CASE u.role WHEN 'superadmin' THEN 0 WHEN 'admin' THEN 1 WHEN 'incharge' THEN 2 WHEN 'staff' THEN 3 ELSE 4 END, u.name LIMIT 300`;
           const depts = await sql`SELECT id,name FROM departments ORDER BY name`;
           const classes = await sql`SELECT id,name FROM classes ORDER BY id`;
-          const DEMO_PW={'9876543210':'student123','9000000001':'admin123','9000000002':'admin123','9000000003':'admin123','9000000004':'incharge123','9000000010':'parent123'};
-          rows.forEach(u=>{ if(DEMO_PW[u.mobile]) u.demo_password=DEMO_PW[u.mobile]; else if(/^91000000\d{3}$/.test(u.mobile)) u.demo_password='student123'; });
           return json(res, 200, { users: rows, departments: depts, classes });
         }
         if (req.method === 'POST') {
