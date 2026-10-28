@@ -5,6 +5,7 @@ const { PGlite } = require('@electric-sql/pglite');
 const root = path.join(__dirname, '..');
 let db;
 function shim(strings, ...vals) { let t = strings[0]; for (let i = 0; i < vals.length; i++) t += '$' + (i + 1) + strings[i + 1]; return db.query(t, vals).then(r => r.rows); }
+shim.query = (t, p) => db.query(t, p).then(r => r.rows);
 const origLoad = Module._load;
 Module._load = function (req, ...a) { if (req === '@neondatabase/serverless') return { neon: () => shim }; return origLoad.call(this, req, ...a); };
 const hash = (pw) => { const salt = crypto.randomBytes(16).toString('hex'); return 's1$' + salt + '$' + crypto.scryptSync(String(pw), salt, 64).toString('hex'); };

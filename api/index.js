@@ -943,6 +943,7 @@ module.exports = async (req, res) => {
         const rows = Array.isArray(b.rows) ? b.rows.slice(0, 500) : [];
         if (!rows.length) return json(res, 400, { error: 'No rows to import' });
         const results = { inserted: 0, skipped: [] };
+        const norm = [];
         const seenReg = new Set(), seenMob = new Set();
         for (let i = 0; i < rows.length; i++) {
           const r = rows[i] || {};
@@ -950,28 +951,38 @@ module.exports = async (req, res) => {
           const reg = String(r.reg_no || '').trim().slice(0, 20);
           const roll = String(r.roll_no || '').trim().slice(0, 20) || null;
           const mobile = cleanMobile(r.mobile);
+          const pw = String(r.password || 'student123').slice(0, 60);
           if (!name || !reg) { results.skipped.push({ row: i + 1, reg_no: reg || null, reason: 'Missing name or register number' }); continue; }
           if (seenReg.has(reg.toUpperCase())) { results.skipped.push({ row: i + 1, reg_no: reg, reason: 'Duplicate register number inside file' }); continue; }
-          const dupe = await sql`SELECT id FROM students WHERE reg_no = ${reg}`;
-          if (dupe.length) { results.skipped.push({ row: i + 1, reg_no: reg, reason: 'Register number already exists' }); continue; }
-          let uid = null;
-          if (mobile) {
-            if (!/^\d{10}$/.test(mobile)) { results.skipped.push({ row: i + 1, reg_no: reg, reason: 'Mobile must be 10 digits' }); continue; }
-            if (seenMob.has(mobile)) { results.skipped.push({ row: i + 1, reg_no: reg, reason: 'Duplicate mobile inside file' }); continue; }
-            const du = await sql`SELECT id FROM users WHERE mobile = ${mobile}`;
-            if (du.length) { results.skipped.push({ row: i + 1, reg_no: reg, reason: 'Mobile number already used' }); continue; }
-            const pw = String(r.password || 'student123').slice(0, 60);
-            const u = await sql`INSERT INTO users (mobile, password_hash, role, name) VALUES (${mobile}, ${hashPassword(pw)}, 'student', ${name}) RETURNING id`;
-            uid = u[0].id; seenMob.add(mobile);
-          }
-          try {
-            await sql`INSERT INTO students (user_id, class_id, reg_no, roll_no, name) VALUES (${uid}, ${cid}, ${reg}, ${roll}, ${name})`;
-            results.inserted++; seenReg.add(reg.toUpperCase());
-          } catch (e) {
-            if (uid) await sql`DELETE FROM users WHERE id = ${uid}`;
-            results.skipped.push({ row: i + 1, reg_no: reg, reason: 'Could not insert this row' });
-          }
+          if (mobile && !/^\d{10}$/.test(mobile)) { results.skipped.push({ row: i + 1, reg_no: reg, reason: 'Mobile must be 10 digits' }); continue; }
+          if (mobile && seenMob.has(mobile)) { results.skipped.push({ row: i + 1, reg_no: reg, reason: 'Duplicate mobile inside file' }); continue; }
+          seenReg.add(reg.toUpperCase()); if (mobile) seenMob.add(mobile);
+          norm.push({ row: i + 1, name, reg, roll, mobile: mobile || null, pw });
         }
+        if (!norm.length) return json(res, 200, { ok: true, ...results });
+        const regs = norm.map(r => r.reg);
+        const mobs = norm.filter(r => r.mobile).map(r => r.mobile);
+        const dupeRegs = new Set((await sql.query('SELECT reg_no FROM students WHERE reg_no = ANY($1)', [regs])).map(x => x.reg_no));
+        const dupeMobs = mobs.length ? new Set((await sql.query('SELECT mobile FROM users WHERE mobile = ANY($1)', [mobs])).map(x => x.mobile)) : new Set();
+        const okRows = [];
+        for (const r of norm) {
+          if (dupeRegs.has(r.reg)) { results.skipped.push({ row: r.row, reg_no: r.reg, reason: 'Register number already exists' }); continue; }
+          if (r.mobile && dupeMobs.has(r.mobile)) { results.skipped.push({ row: r.row, reg_no: r.reg, reason: 'Mobile number already used' }); continue; }
+          okRows.push(r);
+        }
+        if (!okRows.length) return json(res, 200, { ok: true, ...results });
+        const withLogin = okRows.filter(r => r.mobile);
+        const idByMobile = {};
+        if (withLogin.length) {
+          const created = await sql.query(
+            'INSERT INTO users (mobile, password_hash, role, name) SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[]) RETURNING id, mobile',
+            [withLogin.map(r => r.mobile), withLogin.map(r => hashPassword(r.pw)), withLogin.map(() => 'student'), withLogin.map(r => r.name)]);
+          for (const u of created) idByMobile[u.mobile] = u.id;
+        }
+        const ins = await sql.query(
+          'INSERT INTO students (user_id, class_id, reg_no, roll_no, name) SELECT * FROM unnest($1::int[], $2::int[], $3::text[], $4::text[], $5::text[]) RETURNING id',
+          [okRows.map(r => r.mobile ? (idByMobile[r.mobile] || null) : null), okRows.map(() => cid), okRows.map(r => r.reg), okRows.map(r => r.roll), okRows.map(r => r.name)]);
+        results.inserted = ins.length;
         return json(res, 200, { ok: true, ...results });
       }
 
