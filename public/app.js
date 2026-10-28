@@ -14,6 +14,10 @@ const $drawer = document.getElementById('drawer');
 const $sheet = document.getElementById('sheet');
 let TOKEN = localStorage.getItem('et_token') || '';
 let USER = null;
+/* Render epoch: route() bumps this on every navigation, so an async page render
+   that finishes after the user has moved on can abort instead of painting over
+   the page that replaced it (stale-render guard). */
+let RENDER_EPOCH = 0;
 try { USER = JSON.parse(localStorage.getItem('et_user') || 'null'); } catch(e) { USER = null; }
 /* ----- college identity (settings-driven, like the institute app) ----- */
 let BRAND = { app_name: 'JMC EDU', college_name: 'Jamal Mohamed College', college_tagline: '(Autonomous)', college_place: 'Tiruchirappalli' };
@@ -693,16 +697,20 @@ const nz=(v)=>v===null||v===undefined||v==='';
 const msPill=(st,req)=>st==='locked'?(req?'<span class="pill warn">&#9203; Edit requested</span>':'<span class="pill ok">&#128274; Locked</span>'):st==='unlocked'?'<span class="pill info">&#128275; Edit access</span>':'<span class="pill grey">&#9998; Open</span>';
 function msVal(D,k,s){const e=msState.edits[k];if(e&&e[s.student_id]!==undefined)return e[s.student_id];const v=s.marks[k];return v===undefined?'':v;}
 async function pageSMarks(){
+  const ep=RENDER_EPOCH;const alive=()=>ep===RENDER_EPOCH;
   const y0=window._msKeep||0;window._msKeep=0;
   loading();$app.classList.add('wide');
   try {
     const classes=await ensureClasses();
+    if(!alive())return;
     if(!msState.cls)msState.cls=markSel.class_id||manageCls||(classes.length?classes[0].id:0);
     const subs=(await api('admin/subjects?class_id='+msState.cls)).subjects;
+    if(!alive())return;
     const clsSel=classes.length>1?'<label style="margin-top:0">Class</label><select id="mcl">'+classes.map(x=>'<option value="'+x.id+'"'+(x.id===msState.cls?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select>':'';
     if(!subs.length){ $app.innerHTML=hd('Marks Sheet')+'<div class="card">'+clsSel+'</div>'+empty('No subjects in this class yet. Add subjects under Manage.')+bnavFor('s/marks');const m=document.getElementById('mcl');if(m)m.onchange=e=>{msState.cls=parseInt(e.target.value);msState.subject=0;msState.edits={};pageSMarks();};return; }
     if(!subs.some(s=>s.id===msState.subject))msState.subject=subs[0].id;
     const D=await api('admin/marksheet?subject_id='+msState.subject);
+    if(!alive())return;
     const admin=isAdmin();
     const sub=D.subject, A=D.assessments, S=D.sheets;
     const shown=A.filter(a=>a.core||msState.extra);
@@ -750,9 +758,9 @@ async function pageSMarks(){
     const errm=(t)=>msg('<div class="err">'+esc(t)+'</div>'),okm=(t)=>msg('<div class="ok">'+esc(t)+'</div>');
     const guard=()=>{const dirty=Object.values(msState.edits).some(c=>Object.keys(c).length);return !dirty||confirm('You have unsaved typing on this sheet. Leave and lose it?');};
     const mcl=document.getElementById('mcl');if(mcl)mcl.onchange=e=>{if(!guard()){e.target.value=msState.cls;return;}msState.cls=parseInt(e.target.value);msState.subject=0;msState.edits={};pageSMarks();};
-    document.getElementById('msub').onchange=e=>{if(!guard()){e.target.value=msState.subject;return;}msState.subject=parseInt(e.target.value);msState.edits={};pageSMarks();};
-    document.getElementById('msx').onclick=()=>{msState.extra=!msState.extra;pageSMarks();};
-    const sq=document.getElementById('msq');sq.oninput=()=>{msState.q=sq.value;clearTimeout(window._msqt);window._msqt=setTimeout(()=>{pageSMarks().then(()=>{const n=document.getElementById('msq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}});},350);};
+    const msubE=document.getElementById('msub');if(msubE)msubE.onchange=e=>{if(!guard()){e.target.value=msState.subject;return;}msState.subject=parseInt(e.target.value);msState.edits={};pageSMarks();};
+    const msxE=document.getElementById('msx');if(msxE)msxE.onclick=()=>{msState.extra=!msState.extra;pageSMarks();};
+    const sq=document.getElementById('msq');if(sq)sq.oninput=()=>{msState.q=sq.value;clearTimeout(window._msqt);window._msqt=setTimeout(()=>{pageSMarks().then(()=>{const n=document.getElementById('msq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}});},350);};
     const inputs=[...document.querySelectorAll('.mk input.mc')];
     const stats=()=>{
       const foot=document.getElementById('msfoot');
@@ -810,7 +818,7 @@ async function pageSMarks(){
     if(sbn)sbn.onclick=async()=>{const m=document.getElementById('mssm');try{sbn.disabled=true;await api('admin/subject-submit',{method:'POST',body:{subject_id:msState.subject,action:'submit',confirm_attendance:document.getElementById('msatt').checked}});await pageSMarks();okm('Submitted. Final result generated for '+sub.name+'.');}catch(e){sbn.disabled=!R.ready;m.innerHTML='<div class="err" style="margin-top:8px">'+esc(e.message)+'</div>';}};
     const rb=document.getElementById('msreopen');
     if(rb)rb.onclick=async()=>{try{await api('admin/subject-submit',{method:'POST',body:{subject_id:msState.subject,action:'reopen'}});await pageSMarks();okm('Reopened. Staff can submit again.');}catch(e){errm(e.message);}};
-  } catch(e){ $app.innerHTML=hd('Marks Sheet')+errPage(e)+bnavFor('s/marks'); }
+  } catch(e){ if(alive())$app.innerHTML=hd('Marks Sheet')+errPage(e)+bnavFor('s/marks'); }
 }
 /* ===== consolidated view (admin) ===== */
 let csState={cls:0,tab:'status',subject:0};
@@ -883,9 +891,11 @@ async function pageApprovals(){
 /* ----- staff manage (students / subjects / exams) ----- */
 let manageTab='students',manageCls=0;
 async function pageSManage(){
+  const ep=RENDER_EPOCH;const alive=()=>ep===RENDER_EPOCH;
   loading();
   try {
     const classes=await ensureClasses();
+    if(!alive())return;
     if(!manageCls&&classes.length)manageCls=classes[0].id;
     const cid=manageCls;
     let html=hd('Manage','Students, subjects and exams')+
@@ -897,6 +907,7 @@ async function pageSManage(){
     const body=document.getElementById('tabbody');
     if(manageTab==='students'){
       const d=await api('admin/students?class_id='+cid);
+      if(!alive())return;
       body.innerHTML=
       '<div class="card"><h3>Add student</h3>'+
       field('sn','Name','text','placeholder="Full name"')+field('sr','Register number','text','placeholder="e.g. 21CS016"')+
@@ -910,7 +921,7 @@ async function pageSManage(){
       '<button class="btn" id="impgo" style="display:none;margin-top:10px">Import students</button></div>'+
       '<div class="card"><h3>'+d.students.length+' students'+(d.students[0]?' &middot; '+esc(d.students[0].class_name):'')+'</h3><input id="stq" placeholder="Search name, roll or register number" style="margin-top:0"><div id="stlist">'+
       d.students.map(s=>'<div class="rosteritem"><div class="rinfo"><div class="rname">'+esc(s.name)+'</div><div class="rmeta">'+esc(s.reg_no)+(s.roll_no?' &middot; Roll '+esc(s.roll_no):'')+' &middot; '+esc(s.mobile)+'</div></div><button class="iconbtn" data-del="'+s.id+'" title="Remove">&#128465;</button></div>').join('')+'</div></div>';
-      document.getElementById('stq').oninput=e=>{const qq=e.target.value.toLowerCase();document.querySelectorAll('#stlist .rosteritem').forEach(x=>{x.style.display=x.textContent.toLowerCase().includes(qq)?'':'none';});};
+      const stqE=document.getElementById('stq');if(stqE)stqE.oninput=e=>{const qq=e.target.value.toLowerCase();document.querySelectorAll('#stlist .rosteritem').forEach(x=>{x.style.display=x.textContent.toLowerCase().includes(qq)?'':'none';});};
       document.getElementById('sadd').onclick=async()=>{
         const msg=document.getElementById('smsg');
         const b={name:val('sn'),reg_no:val('sr'),mobile:val('sm'),password:val('sp'),class_id:cid};
@@ -961,6 +972,7 @@ async function pageSManage(){
     }
     if(manageTab==='subjects'){
       const d=await api('admin/subjects?class_id='+cid);
+      if(!alive())return;
       body.innerHTML=
       '<div class="card"><h3>Add subject</h3>'+
       field('bn','Subject name','text','placeholder="e.g. Machine Learning"')+field('bc','Subject code','text','placeholder="e.g. CS3456"')+
@@ -981,6 +993,7 @@ async function pageSManage(){
     }
     if(manageTab==='exams'){
       const [ex,subs]=await Promise.all([api('admin/exams?class_id='+cid),api('admin/subjects?class_id='+cid)]);
+      if(!alive())return;
       const today=istToday();
       body.innerHTML=
       '<div class="card"><h3>Schedule exam</h3>'+
@@ -1007,7 +1020,7 @@ async function pageSManage(){
         try{await api('admin/exams?id='+b.getAttribute('data-del'),{method:'DELETE'});pageSManage();}catch(e){alert(e.message);}
       });
     }
-  } catch(e){ $app.innerHTML=hd('Manage')+errPage(e)+bnavFor('s/manage'); }
+  } catch(e){ if(alive())$app.innerHTML=hd('Manage')+errPage(e)+bnavFor('s/manage'); }
 }
 
 /* ----- staff college records (with fixed syllabus upload) ----- */
@@ -1587,6 +1600,7 @@ async function pageSSeating(){
 }
 
 function route(){
+  RENDER_EPOCH++;
   $app.classList.remove('wide');
   if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
   closeDrawer();closeSheet();
