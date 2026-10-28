@@ -4,8 +4,8 @@ process.env.JWT_SECRET = 'test-secret'; process.env.DATABASE_URL = 'postgres://x
 const { PGlite } = require('@electric-sql/pglite');
 const root = path.join(__dirname, '..');
 let db;
-function shim(strings, ...vals) { let t = strings[0]; for (let i = 0; i < vals.length; i++) t += '$' + (i + 1) + strings[i + 1]; return db.query(t, vals).then(r => r.rows); }
-shim.query = (t, p) => db.query(t, p).then(r => r.rows);
+function shim(strings, ...vals) { if (typeof strings === 'string') return db.query(strings, vals[0] || []).then(r => r.rows); let t = strings[0]; for (let i = 0; i < vals.length; i++) t += '$' + (i + 1) + strings[i + 1]; return db.query(t, vals).then(r => r.rows); }
+const _shimOrig = shim;
 const origLoad = Module._load;
 Module._load = function (req, ...a) { if (req === '@neondatabase/serverless') return { neon: () => shim }; return origLoad.call(this, req, ...a); };
 const hash = (pw) => { const salt = crypto.randomBytes(16).toString('hex'); return 's1$' + salt + '$' + crypto.scryptSync(String(pw), salt, 64).toString('hex'); };

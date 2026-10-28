@@ -962,8 +962,8 @@ module.exports = async (req, res) => {
         if (!norm.length) return json(res, 200, { ok: true, ...results });
         const regs = norm.map(r => r.reg);
         const mobs = norm.filter(r => r.mobile).map(r => r.mobile);
-        const dupeRegs = new Set((await sql.query('SELECT reg_no FROM students WHERE reg_no = ANY($1)', [regs])).map(x => x.reg_no));
-        const dupeMobs = mobs.length ? new Set((await sql.query('SELECT mobile FROM users WHERE mobile = ANY($1)', [mobs])).map(x => x.mobile)) : new Set();
+        const dupeRegs = new Set((await sql('SELECT reg_no FROM students WHERE reg_no = ANY($1)', [regs])).map(x => x.reg_no));
+        const dupeMobs = mobs.length ? new Set((await sql('SELECT mobile FROM users WHERE mobile = ANY($1)', [mobs])).map(x => x.mobile)) : new Set();
         const okRows = [];
         for (const r of norm) {
           if (dupeRegs.has(r.reg)) { results.skipped.push({ row: r.row, reg_no: r.reg, reason: 'Register number already exists' }); continue; }
@@ -974,12 +974,12 @@ module.exports = async (req, res) => {
         const withLogin = okRows.filter(r => r.mobile);
         const idByMobile = {};
         if (withLogin.length) {
-          const created = await sql.query(
+          const created = await sql(
             'INSERT INTO users (mobile, password_hash, role, name) SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[]) RETURNING id, mobile',
             [withLogin.map(r => r.mobile), withLogin.map(r => hashPassword(r.pw)), withLogin.map(() => 'student'), withLogin.map(r => r.name)]);
           for (const u of created) idByMobile[u.mobile] = u.id;
         }
-        const ins = await sql.query(
+        const ins = await sql(
           'INSERT INTO students (user_id, class_id, reg_no, roll_no, name) SELECT * FROM unnest($1::int[], $2::int[], $3::text[], $4::text[], $5::text[]) RETURNING id',
           [okRows.map(r => r.mobile ? (idByMobile[r.mobile] || null) : null), okRows.map(() => cid), okRows.map(r => r.reg), okRows.map(r => r.roll), okRows.map(r => r.name)]);
         results.inserted = ins.length;
