@@ -14,7 +14,7 @@ function db() {
    ALTER and the attendance write path, whose inserts are ON CONFLICT upserts. */
 function isTransientDbError(e) {
   const m = String((e && e.message) || e || '');
-  return /database request failed|fetch failed|error connecting to database|connection terminated|connection reset|socket hang up|etimedout|econnreset|statement timeout/i.test(m);
+  return /database request failed|fetch failed|error connecting to database|connection terminated|connection reset|socket hang up|etimedout|econnreset/i.test(m);
 }
 async function dbRetry(fn) {
   try { return await fn(); } catch (e) {
