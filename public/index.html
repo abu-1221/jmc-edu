@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="JMC EDU - the Jamal Mohamed College attendance and academics tracker: attendance, marks, fees, exams, library and more for students, parents and staff.">
+<meta name="theme-color" content="#5b5bd6">
+<meta property="og:title" content="JMC EDU - Jamal Mohamed College">
+<meta property="og:description" content="Attendance, marks, fees, exams and college records in one phone-first app for students, parents and staff.">
+<meta property="og:type" content="website">
 <title>JMC EDU</title>
 <style>
 :root{
@@ -1974,7 +1979,7 @@ function route(){
   location.hash=homeHash();
 }
 window.addEventListener('hashchange',route);
-setTimeout(()=>{const sp=document.getElementById('splash');if(sp){sp.style.opacity='0';setTimeout(()=>sp.remove(),550);}},1600);
+setTimeout(()=>{const sp=document.getElementById('splash');if(sp){sp.style.pointerEvents='none';sp.style.opacity='0';setTimeout(()=>sp.remove(),550);}},1600);
 route();
 </script>
 </body>
