@@ -333,6 +333,21 @@ const $sheet = document.getElementById('sheet');
 let TOKEN = localStorage.getItem('et_token') || '';
 let USER = null;
 try { USER = JSON.parse(localStorage.getItem('et_user') || 'null'); } catch(e) { USER = null; }
+/* ----- college identity (settings-driven, like the institute app) ----- */
+let BRAND = { app_name: 'JMC EDU', college_name: 'Jamal Mohamed College', college_tagline: '(Autonomous)', college_place: 'Tiruchirappalli' };
+try { Object.assign(BRAND, JSON.parse(localStorage.getItem('et_brand') || '{}')); } catch(e) {}
+const brandFull = () => (BRAND.college_name + (BRAND.college_tagline ? ' ' + BRAND.college_tagline : '') + (BRAND.college_place ? ', ' + BRAND.college_place : ''));
+const brandShort = () => (BRAND.college_name + (BRAND.college_place ? ', ' + BRAND.college_place : ''));
+function applyBrand() {
+  document.title = BRAND.app_name;
+  const sn = document.querySelector('#splash .sname'); if (sn) sn.textContent = BRAND.app_name;
+  const sc = document.querySelector('#splash .scol'); if (sc) sc.textContent = brandShort();
+  const lh = document.querySelector('.loginhero h1'); if (lh) lh.textContent = BRAND.app_name;
+  const lp = document.querySelector('.loginhero p'); if (lp) lp.textContent = brandFull();
+  document.querySelectorAll('.footer-note').forEach(f => { f.textContent = BRAND.app_name + ' \u00b7 ' + BRAND.college_name; });
+}
+fetch('/api/public/branding').then(r => r.ok ? r.json() : null).then(b => { if (b) { BRAND = b; localStorage.setItem('et_brand', JSON.stringify(b)); applyBrand(); } }).catch(() => {});
+applyBrand();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path, opts = {}) {
   const res = await fetch('/api/' + path, {
@@ -406,7 +421,7 @@ function drawerHTML(profile){
   }
   h+='<button class="ditem" data-dark="1"><span class="di">&#9684;</span>Dark mode</button>';
   h+='<button class="ditem" data-logout="1"><span class="di">&#9094;</span>Logout</button>';
-  h+='</div><div class="dfoot">JMC EDU &middot; App version 4.0.0</div>';
+  h+='</div><div class="dfoot">'+esc(BRAND.app_name)+' &middot; App version 4.0.0</div>';
   return h;
 }
 let drawerProfile=null;
@@ -424,7 +439,7 @@ document.addEventListener('click',e=>{
   if(!t)return;
   if(t.hasAttribute('data-menu'))openDrawer();
   else if(t.hasAttribute('data-close'))closeDrawer();
-  else if(t.hasAttribute('data-logout')){ if(confirm('Logout of JMC EDU?')){ closeDrawer(); logout(); } }
+  else if(t.hasAttribute('data-logout')){ if(confirm('Logout of '+BRAND.app_name+'?')){ closeDrawer(); logout(); } }
   else if(t.hasAttribute('data-dark'))toggleDark();
   else if(t.hasAttribute('data-back'))history.back();
 });
@@ -435,7 +450,7 @@ const srow=(a,b)=>'<div class="drow"><span>'+esc(a)+'</span><b>'+esc(b==null||b=
 /* ================= LOGIN ================= */
 function pageLogin(){
   $app.innerHTML =
-  '<div class="loginhero"><img src="/jmc-logo.png" alt="Jamal Mohamed College" style="width:76px;height:auto;margin:0 auto 10px;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))"><h1 style="color:#fff">JMC EDU</h1><p>Jamal Mohamed College (Autonomous), Tiruchirappalli</p></div>' +
+  '<div class="loginhero"><img src="/jmc-logo.png" alt="" style="width:76px;height:auto;margin:0 auto 10px;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))"><h1 style="color:#fff">'+esc(BRAND.app_name)+'</h1><p>'+esc(brandFull())+'</p></div>' +
   '<div class="card"><h3>Sign in</h3>' +
   '<label for="lm">Mobile number</label><input id="lm" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" autocomplete="username">' +
   '<label for="lp">Password</label><input id="lp" type="password" placeholder="Password" autocomplete="current-password">' +
@@ -443,7 +458,7 @@ function pageLogin(){
   '<button class="btn" id="lbtn">Sign in</button>' +
   '<div class="demobox"><b>Demo logins</b><br>Student: 9876543210 / student123<br>Staff: 9000000001 / admin123<br>In-Charge: 9000000004 / admin123<br>Admin: 9000000002 / admin123<br>Super Admin: 9000000003 / admin123</div>' +
   '</div>' +
-  '<div class="footer-note">JMC EDU &middot; Jamal Mohamed College</div>';
+  '<div class="footer-note">'+esc(BRAND.app_name)+' &middot; '+esc(BRAND.college_name)+'</div>';
   const go = async () => {
     const m = document.getElementById('lm').value.trim();
     const p = document.getElementById('lp').value;
@@ -657,12 +672,12 @@ async function pageFees(){
       (f.status==='paid'?'<button class="btn ghost" data-receipt=\''+f.id+'\'>Download receipt</button>':'')+
       (f.status==='due'&&d.payment.configured?'<a class="btn pay" href="upi://pay?pa='+encodeURIComponent(d.payment.upi_id)+'&pn='+encodeURIComponent(d.payment.payee_name)+'&am='+(f.amount_paise/100).toFixed(2)+'&cu=INR&tn='+encodeURIComponent(f.title)+'">Pay &#8377;'+(f.amount_paise/100).toFixed(0)+' via UPI app</a>':'')+
       '</div>').join(''):empty('No fee dues posted.');
-    html+='<div class="card muted">'+esc(d.payment.note||(d.payment.configured?'Pay the college directly through your own UPI app. JMC EDU does not verify or record this payment.':'Payment instructions are not configured yet. Contact your college office.'))+'</div>';
+    html+='<div class="card muted">'+esc(d.payment.note||(d.payment.configured?'Pay the college directly through your own UPI app. '+BRAND.app_name+' does not verify or record this payment.':'Payment instructions are not configured yet. Contact your college office.'))+'</div>';
     $app.innerHTML=html+bnavFor('fees');
     document.querySelectorAll('[data-receipt]').forEach(b=>b.onclick=()=>{
       const f=d.fees.find(x=>String(x.id)===b.getAttribute('data-receipt'));
       if(!f)return;
-      openSheet('<div class="printonly" id="rcpt" style="background:#fff;color:#1c1533;border-radius:14px;padding:16px"><div style="text-align:center"><img src="/jmc-logo.png" style="width:46px" alt=""><div style="font-weight:800;font-size:15px;margin-top:4px">JAMAL MOHAMED COLLEGE</div><div class="muted" style="font-size:11px">(Autonomous), Tiruchirappalli &middot; JMC EDU fee receipt</div></div><div style="border-top:2px dashed #ccc;margin:12px 0"></div>'+srow('Student',USER.name)+srow('Register No',USER.reg_no||'')+srow('Fee',f.title)+srow('Amount','Rs. '+(f.amount_paise/100).toFixed(2))+srow('Status','PAID')+srow('Receipt date',fmtDate(new Date().toISOString().slice(0,10)))+'<div style="border-top:2px dashed #ccc;margin:12px 0"></div><div class="muted" style="font-size:10.5px;text-align:center">Computer generated receipt - JMC EDU</div></div><button class="btn" onclick="window.print()">Print / save as PDF</button><button class="btn ghost" data-sheetclose="1">Close</button>');
+      openSheet('<div class="printonly" id="rcpt" style="background:#fff;color:#1c1533;border-radius:14px;padding:16px"><div style="text-align:center"><img src="/jmc-logo.png" style="width:46px" alt=""><div style="font-weight:800;font-size:15px;margin-top:4px">'+esc(BRAND.college_name.toUpperCase())+'</div><div class="muted" style="font-size:11px">'+esc((BRAND.college_tagline?BRAND.college_tagline+', ':'')+BRAND.college_place)+' &middot; '+esc(BRAND.app_name)+' fee receipt</div></div><div style="border-top:2px dashed #ccc;margin:12px 0"></div>'+srow('Student',USER.name)+srow('Register No',USER.reg_no||'')+srow('Fee',f.title)+srow('Amount','Rs. '+(f.amount_paise/100).toFixed(2))+srow('Status','PAID')+srow('Receipt date',fmtDate(new Date().toISOString().slice(0,10)))+'<div style="border-top:2px dashed #ccc;margin:12px 0"></div><div class="muted" style="font-size:10.5px;text-align:center">Computer generated receipt - '+esc(BRAND.app_name)+'</div></div><button class="btn" onclick="window.print()">Print / save as PDF</button><button class="btn ghost" data-sheetclose="1">Close</button>');
       $sheet.querySelector('[data-sheetclose]').onclick=closeSheet;
     });
   } catch(e){ $app.innerHTML=hd('Exam Fees')+errPage(e)+bnavFor('fees'); }
@@ -793,7 +808,7 @@ function pageMore(){
   ];
   let html=hd('More','Everything else');
   html+='<div class="card">'+menu.map(([h,t,d,ic],i)=>'<a class="titem" href="'+h+'"><span class="ti" style="background:var(--acc)">'+ic+'</span><b>'+t+'<span>'+d+'</span></b><span class="arr">&rsaquo;</span></a>').join('')+'</div>';
-  html+='<button class="btn ghost" style="color:var(--bad)" data-logout="1">Logout</button><div class="footer-note">JMC EDU v4.0</div>';
+  html+='<button class="btn ghost" style="color:var(--bad)" data-logout="1">Logout</button><div class="footer-note">'+esc(BRAND.app_name)+' v4.0</div>';
   $app.innerHTML=html+bnavFor('more');
 }
 /* ================= extra styles (injected) ================= */
@@ -1207,6 +1222,11 @@ async function pageSManage(){
       field('sm','Mobile number (login)','tel','inputmode="numeric" maxlength="10" placeholder="10-digit mobile"')+
       field('sp','Password','text','placeholder="Default: student123"')+
       '<div id="smsg"></div><button class="btn" id="sadd">Add student</button></div>'+
+      '<div class="card"><h3>Import students from Excel</h3><p class="muted">Upload an .xlsx or .csv file with these column headings: <b>name</b>, <b>reg_no</b> (register number), <b>roll_no</b> (optional), <b>mobile</b> (optional, 10-digit - creates a student login), <b>password</b> (optional, default student123). Every row goes into the class selected above.</p>'+
+      '<button class="btn ghost sm" id="imptpl" style="margin-bottom:10px">Download sample Excel</button><br>'+
+      '<input type="file" id="impf" accept=".xlsx,.xls,.csv" style="margin-top:4px">'+
+      '<div id="imprev"></div><div id="impmsg"></div>'+
+      '<button class="btn" id="impgo" style="display:none;margin-top:10px">Import students</button></div>'+
       '<div class="card"><h3>'+d.students.length+' students'+(d.students[0]?' &middot; '+esc(d.students[0].class_name):'')+'</h3><input id="stq" placeholder="Search name, roll or register number" style="margin-top:0"><div id="stlist">'+
       d.students.map(s=>'<div class="rosteritem"><div class="rinfo"><div class="rname">'+esc(s.name)+'</div><div class="rmeta">'+esc(s.reg_no)+(s.roll_no?' &middot; Roll '+esc(s.roll_no):'')+' &middot; '+esc(s.mobile)+'</div></div><button class="iconbtn" data-del="'+s.id+'" title="Remove">&#128465;</button></div>').join('')+'</div></div>';
       document.getElementById('stq').oninput=e=>{const qq=e.target.value.toLowerCase();document.querySelectorAll('#stlist .rosteritem').forEach(x=>{x.style.display=x.textContent.toLowerCase().includes(qq)?'':'none';});};
@@ -1215,6 +1235,43 @@ async function pageSManage(){
         const b={name:val('sn'),reg_no:val('sr'),mobile:val('sm'),password:val('sp')||'student123',class_id:cid};
         if(!b.name||!b.reg_no||!/^\d{10}$/.test(b.mobile)){msg.innerHTML='<div class="err">Fill name, register number and a valid 10-digit mobile</div>';return;}
         try{await api('admin/students',{method:'POST',body:b});msg.innerHTML='<div class="ok">Student added</div>';setTimeout(pageSManage,600);}catch(e){msg.innerHTML='<div class="err">'+esc(e.message)+'</div>';}
+      };
+      /* ----- Excel import ----- */
+      let impRows=[];
+      const loadXlsx=()=>new Promise((res,rej)=>{if(window.XLSX)return res();const sc=document.createElement('script');sc.src='/vendor/xlsx.full.min.js';sc.onload=()=>res();sc.onerror=()=>rej(new Error('Could not load the Excel reader. Check your connection and try again.'));document.head.appendChild(sc);});
+      const normKey=k=>String(k||'').trim().toLowerCase().replace(/[\s\-]+/g,'_');
+      const parseRows=(json)=>json.map(r=>{const o={};for(const k of Object.keys(r))o[normKey(k)]=r[k];return{name:o.name||o.student_name||o.student||'',reg_no:o.reg_no||o.register_number||o.register_no||o.regno||o.reg||'',roll_no:o.roll_no||o.roll_number||o.roll||'',mobile:o.mobile||o.mobile_number||o.phone||'',password:o.password||''};});
+      document.getElementById('imptpl').onclick=async()=>{
+        try{await loadXlsx();const ws=XLSX.utils.aoa_to_sheet([['name','reg_no','roll_no','mobile','password'],['Aarav Kumar','26PCS101','26PS9101','9876500001','student123'],['Diya Lakshmi','26PCS102','26PS9102','','']]);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Students');XLSX.writeFile(wb,'student-import-sample.xlsx');}catch(e){alert(e.message);}
+      };
+      document.getElementById('impf').onchange=async(e)=>{
+        const f=e.target.files[0],pv=document.getElementById('imprev'),mg=document.getElementById('impmsg'),go=document.getElementById('impgo');
+        impRows=[];go.style.display='none';pv.innerHTML='';mg.innerHTML='';
+        if(!f)return;
+        try{
+          await loadXlsx();
+          const wb=XLSX.read(await f.arrayBuffer());
+          const ws=wb.Sheets[wb.SheetNames[0]];
+          impRows=parseRows(XLSX.utils.sheet_to_json(ws,{defval:''}));
+          if(!impRows.length){mg.innerHTML='<div class="err">No rows found in the first sheet</div>';return;}
+          const valid=impRows.filter(r=>String(r.name).trim()&&String(r.reg_no).trim()).length;
+          pv.innerHTML='<div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>#</th><th>Name</th><th>Reg no</th><th>Roll</th><th>Mobile</th></tr></thead><tbody>'+
+            impRows.slice(0,8).map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.reg_no)+'</td><td>'+esc(r.roll_no)+'</td><td>'+esc(r.mobile)+'</td></tr>').join('')+'</tbody></table></div>'+
+            '<div class="muted" style="margin-top:6px">'+impRows.length+' rows found &middot; '+valid+' with name + register number'+(impRows.length>8?' (showing first 8)':'')+'</div>';
+          go.style.display='';
+          go.textContent='Import '+valid+' students into this class';
+        }catch(err){mg.innerHTML='<div class="err">'+esc(err.message||'Could not read this file')+'</div>';}
+      };
+      document.getElementById('impgo').onclick=async()=>{
+        const mg=document.getElementById('impmsg'),go=document.getElementById('impgo');
+        go.disabled=true;mg.innerHTML='<div class="muted">Importing...</div>';
+        try{
+          const r=await api('admin/import-students',{method:'POST',body:{class_id:cid,rows:impRows}});
+          let h='<div class="ok">'+r.inserted+' students added to this class</div>';
+          if(r.skipped&&r.skipped.length)h+='<div class="err" style="margin-top:6px">'+r.skipped.length+' skipped:<br>'+r.skipped.slice(0,15).map(x=>'Row '+x.row+(x.reg_no?' ('+esc(x.reg_no)+')':'')+': '+esc(x.reason)).join('<br>')+(r.skipped.length>15?'<br>...and '+(r.skipped.length-15)+' more':'')+'</div>';
+          mg.innerHTML=h;go.style.display='none';document.getElementById('impf').value='';
+          setTimeout(pageSManage,1800);
+        }catch(e){mg.innerHTML='<div class="err">'+esc(e.message)+'</div>';go.disabled=false;}
       };
       body.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
         if(!confirm('Remove this student and their login?'))return;
@@ -1399,7 +1456,7 @@ function pageSMore(){
   if(isAdminPlus())menu.push(['#/x/users','User Management','Create and manage all accounts','&#128101;']);
   let html=hd('More',isAdmin()?'Staff tools + admin extras':'Staff tools');
   html+='<div class="card">'+menu.map(([h,t,d,ic],i)=>'<a class="titem" href="'+h+'"><span class="ti '+acc(i)+'" style="background:var(--acc)">'+ic+'</span><b>'+t+'<span>'+d+'</span></b><span class="arr">&rsaquo;</span></a>').join('')+'</div>';
-  html+='<button class="btn ghost" style="color:var(--bad)" data-logout="1">Logout</button><div class="footer-note">JMC EDU v4.0</div>';
+  html+='<button class="btn ghost" style="color:var(--bad)" data-logout="1">Logout</button><div class="footer-note">'+esc(BRAND.app_name)+' v4.0</div>';
   $app.innerHTML=html+bnavFor('more');
 }
 /* ================= ADMIN ONLY ================= */
@@ -1418,6 +1475,12 @@ async function pageALogic(){
       field('ip','Internal pass mark /25','number','min="0" max="25" value="'+esc(s.internal_pass)+'"')+
       field('ep','External pass mark /'+esc(s.external_max||75),'number','min="0" max="75" value="'+esc(s.external_pass)+'"')+
       '<button class="btn" id="savepolicy">Save marking policy</button></div>';
+    html+='<div class="card"><h3>College identity</h3><p class="muted">Shown on the sign-in page, splash screen, receipts, ID cards and reports - for this college or any college you sell this app to. Changes apply to web and the app together.</p>'+
+      field('appname','App name','text','value="'+esc(s.app_name||BRAND.app_name)+'" placeholder="e.g. JMC EDU"')+
+      field('collegename','College name','text','value="'+esc(s.college_name||BRAND.college_name)+'" placeholder="e.g. Jamal Mohamed College"')+
+      field('collegetag','Tagline (optional)','text','value="'+esc(s.college_tagline!==undefined?s.college_tagline:BRAND.college_tagline)+'" placeholder="e.g. (Autonomous)"')+
+      field('collegeplace','Place / location','text','value="'+esc(s.college_place||BRAND.college_place)+'" placeholder="e.g. Tiruchirappalli"')+
+      '<button class="btn" id="savebrand">Save college identity</button></div>';
     html+='<div class="card"><h3>College calendar details</h3>'+field('principal','Principal name','text','value="'+esc(s.principal_name||'')+'"')+field('vice','Vice-principal name','text','value="'+esc(s.vice_principal_name||'')+'"')+field('collegeInfo','Other calendar details','text','value="'+esc(s.college_calendar_info||'')+'"')+'<button class="btn" id="saveleaders">Save details</button></div>';
     html+='<div class="card"><h3>Exam fee UPI (optional)</h3><p class="muted">Only enter a college-verified UPI ID. Students see a direct payment link. This app does not verify transfers or mark fees as paid.</p>'+field('upi','UPI ID','text','value="'+esc(s.upi_id||'')+'" placeholder="college@bank"')+field('payee','Payee','text','value="'+esc(s.payee_name||'')+'"')+field('note','Payment note','text','value="'+esc(s.exam_fee_note||'')+'"')+'<button class="btn" id="savepay">Save payment instructions</button></div>';
     html+='<div class="card" id="actionmsg"></div>';
@@ -1425,6 +1488,7 @@ async function pageALogic(){
     const save=async b=>{const el=document.getElementById('actionmsg');try{await api('admin/settings',{method:'POST',body:b});el.innerHTML='<div class="ok">Settings saved</div>';}catch(e){el.innerHTML='<div class="err">'+esc(e.message)+'</div>';}};
     document.getElementById('savepolicy').onclick=()=>save({cia_weight:val('cw'),assignment_weight:val('aw'),attendance_weight:val('tw'),library_weight:val('lw'),cia_raw_max:val('raw'),cia_pass:val('pass'),internal_pass:val('ip'),external_pass:val('ep')});
     document.getElementById('saveleaders').onclick=()=>save({principal_name:val('principal'),vice_principal_name:val('vice'),college_calendar_info:val('collegeInfo')});
+    document.getElementById('savebrand').onclick=async()=>{await save({app_name:val('appname'),college_name:val('collegename'),college_tagline:val('collegetag'),college_place:val('collegeplace')});const b=await fetch('/api/public/branding',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);if(b){BRAND=b;localStorage.setItem('et_brand',JSON.stringify(b));applyBrand();}};
     document.getElementById('savepay').onclick=()=>save({upi_id:val('upi'),payee_name:val('payee'),exam_fee_note:val('note')});
   } catch(e){ $app.innerHTML=hd('Marking Logic')+errPage(e)+bnavFor(''); }
 }
@@ -1587,11 +1651,11 @@ async function pageProgress(){
     const pts=pub.map(x=>gradePoint(x.combined)[1]);
     const cgpa=pts.length?(pts.reduce((a,b)=>a+b,0)/pts.length):null;
     let html=hd('Progress Card','Printable academic report',{back:true});
-    html+='<div class="card printonly"><div style="text-align:center"><img src="/jmc-logo.png" style="width:50px" alt=""><div style="font-weight:800;font-size:15px;margin-top:4px">JAMAL MOHAMED COLLEGE</div><div class="muted" style="font-size:11px">(Autonomous), Tiruchirappalli &middot; Student progress card</div></div><div style="border-top:2px dashed var(--line);margin:12px 0"></div>'+
+    html+='<div class="card printonly"><div style="text-align:center"><img src="/jmc-logo.png" style="width:50px" alt=""><div style="font-weight:800;font-size:15px;margin-top:4px">'+esc(BRAND.college_name.toUpperCase())+'</div><div class="muted" style="font-size:11px">'+esc((BRAND.college_tagline?BRAND.college_tagline+', ':'')+BRAND.college_place)+' &middot; Student progress card</div></div><div style="border-top:2px dashed var(--line);margin:12px 0"></div>'+
       srow('Student',USER.name)+srow('Register No',USER.reg_no||'')+srow('CGPA',cgpa===null?'--':cgpa.toFixed(2))+
       '<div style="border-top:2px dashed var(--line);margin:12px 0"></div>'+
       '<table class="rtable"><thead><tr><th>Subject</th><th>Int /25</th><th>Ext /75</th><th>Total</th><th>Result</th></tr></thead><tbody>'+d.subjects.map(x=>'<tr><td><b>'+esc(x.name)+'</b><br><span class="muted" style="font-size:10px">'+esc(x.code)+'</span></td><td>'+(x.internal===null?'--':x.internal.toFixed(1))+'</td><td>'+(x.external===null?'--':x.external)+'</td><td><b>'+(x.combined===null?'--':x.combined.toFixed(1))+'</b></td><td>'+(x.pass===null?'Pending':x.pass?'Pass':'Fail')+'</td></tr>').join('')+'</tbody></table>'+
-      '<div class="muted" style="font-size:10.5px;text-align:center;margin-top:12px">Generated by JMC EDU on '+fmtDate(new Date().toISOString().slice(0,10))+'</div></div>';
+      '<div class="muted" style="font-size:10.5px;text-align:center;margin-top:12px">Generated by '+esc(BRAND.app_name)+' on '+fmtDate(new Date().toISOString().slice(0,10))+'</div></div>';
     html+='<div class="card"><button class="btn" onclick="window.print()">Print / save as PDF</button></div>';
     $app.innerHTML=html+bnavFor('');
   }catch(e){ $app.innerHTML=hd('Progress Card','',{back:true})+errPage(e)+bnavFor(''); }
@@ -1602,7 +1666,7 @@ async function pageIDCard(){
   try{
     const d=await api('student/idcard'),k=d.card;
     let html=hd('Digital ID Card','Your college identity',{back:true});
-    html+='<div class="idcard printonly"><img class="crest" src="/jmc-logo.png" alt=""><div style="font-weight:800;letter-spacing:1px">JAMAL MOHAMED COLLEGE</div><div style="font-size:10.5px;opacity:.85">(Autonomous), Tiruchirappalli</div>'+
+    html+='<div class="idcard printonly"><img class="crest" src="/jmc-logo.png" alt=""><div style="font-weight:800;letter-spacing:1px">'+esc(BRAND.college_name.toUpperCase())+'</div><div style="font-size:10.5px;opacity:.85">'+esc((BRAND.college_tagline?BRAND.college_tagline+', ':'')+BRAND.college_place)+'</div>'+
       '<div class="photo">'+(k.has_photo?'<img src="/api/student/my-photo" alt="">':initial(k.name))+'</div>'+
       '<div style="font-weight:800;font-size:17px">'+esc(k.name)+'</div>'+
       '<div style="font-size:12px;opacity:.9;margin-top:2px">'+esc(k.reg_no)+(k.roll_no?' &middot; Roll '+k.roll_no:'')+'</div>'+

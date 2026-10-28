@@ -145,5 +145,45 @@ async function t(name, fn) { try { await fn(); results.push('PASS ' + name); } c
     assert.equal((await call('admin', 'GET', 'admin/summary')).status, 200);
     assert.equal((await call('stu2', 'GET', 'student/internal')).status, 200);
   });
+  await t('public branding: defaults without login, then settings-driven', async () => {
+    const r = await fetch(base + '/api/public/branding'); assert.equal(r.status, 200);
+    const b = await r.json();
+    assert.equal(b.app_name, 'JMC EDU'); assert.equal(b.college_name, 'Jamal Mohamed College'); assert.equal(b.college_place, 'Tiruchirappalli');
+    const sv = await call('admin', 'POST', 'admin/settings', { app_name: 'BDU TRACKER', college_name: 'Bharathidasan University', college_tagline: '', college_place: 'Trichy' });
+    assert.equal(sv.status, 200, JSON.stringify(sv));
+    const b2 = await (await fetch(base + '/api/public/branding')).json();
+    assert.equal(b2.app_name, 'BDU TRACKER'); assert.equal(b2.college_name, 'Bharathidasan University'); assert.equal(b2.college_tagline, ''); assert.equal(b2.college_place, 'Trichy');
+    const sv2 = await call('admin', 'POST', 'admin/settings', { app_name: 'JMC EDU', college_name: 'Jamal Mohamed College', college_tagline: '(Autonomous)', college_place: 'Tiruchirappalli' });
+    assert.equal(sv2.status, 200);
+    assert([403,404].includes((await call('stu', 'POST', 'admin/settings', { app_name: 'HACK' })).status), 'student blocked from settings');
+    assert.equal((await call('staff', 'POST', 'admin/settings', { app_name: 'HACK' })).status, 403);
+  });
+  await t('import students: validation, dupes, login creation, dept scoping', async () => {
+    const bad = await call('admin', 'POST', 'admin/import-students', { class_id: 1, rows: [] }); assert.equal(bad.status, 400);
+    const noCls = await call('admin', 'POST', 'admin/import-students', { class_id: 999, rows: [{ name: 'X', reg_no: 'X1' }] }); assert.equal(noCls.status, 404);
+    const rows = [
+      { name: 'Imp One', reg_no: '26IMP001', roll_no: 'R1', mobile: '9800000001' },
+      { name: 'Imp Two', reg_no: '26IMP002', roll_no: 'R2' },
+      { name: '', reg_no: '26IMP003' },
+      { name: 'Imp Dupe', reg_no: '26PCS001' },
+      { name: 'Imp BadMob', reg_no: '26IMP004', mobile: '123' },
+      { name: 'Imp One Again', reg_no: '26IMP001' },
+      { name: 'Imp DupeMob', reg_no: '26IMP005', mobile: '9800000001' }
+    ];
+    const r = await call('admin', 'POST', 'admin/import-students', { class_id: 1, rows });
+    assert.equal(r.status, 200, JSON.stringify(r));
+    assert.equal(r.inserted, 2, JSON.stringify(r)); assert.equal(r.skipped.length, 5, JSON.stringify(r.skipped));
+    const login = await call(null, 'POST', 'login', { mobile: '9800000001', password: 'student123' });
+    assert(login.token, 'imported student with mobile can log in');
+    const re = await call('admin', 'POST', 'admin/import-students', { class_id: 1, rows: [{ name: 'Imp One', reg_no: '26IMP001', mobile: '9800000099' }] });
+    assert.equal(re.inserted, 0); assert.equal(re.skipped.length, 1); assert(/already exists/.test(re.skipped[0].reason));
+    const list = await call('admin', 'GET', 'admin/students?class_id=1');
+    const two = list.students.find(x => x.reg_no === '26IMP002'); assert(two, 'no-login imported student listed'); assert.equal(two.mobile, null);
+    const inD = await call('inch', 'POST', 'admin/import-students', { class_id: 2, rows: [{ name: 'Y', reg_no: '26IMP900' }] });
+    assert.equal(inD.status, 200, 'incharge own dept (class 2 = Commerce, dept 2)');
+    const outD = await call('inch', 'POST', 'admin/import-students', { class_id: 1, rows: [{ name: 'Z', reg_no: '26IMP901' }] });
+    assert.equal(outD.status, 403, 'incharge blocked outside dept');
+    assert([403,404].includes((await call('stu', 'POST', 'admin/import-students', { class_id: 1, rows: [{ name: 'W', reg_no: '26IMP902' }] })).status), 'student blocked from import');
+  });
   console.log(results.join('\n')); server.close(); process.exit(process.exitCode || 0);
 })().catch(e => { console.log(results.join('\n')); console.error('FATAL', e); process.exit(1); });

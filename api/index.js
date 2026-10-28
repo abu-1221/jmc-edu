@@ -329,6 +329,19 @@ module.exports = async (req, res) => {
       return json(res, 200, { token: signToken(payload), user: { name: u.name, role: u.role, reg_no: payload.reg_no || null, child: payload.child || null } });
     }
 
+    /* ----- public: college identity / branding (no login needed) ----- */
+    if (route === 'public/branding' && req.method === 'GET') {
+      const rows = await sql`SELECT key,value FROM app_settings WHERE key IN ('app_name','college_name','college_tagline','college_place')`;
+      const m = Object.fromEntries(rows.map(r => [r.key, r.value]));
+      res.setHeader('Cache-Control', 'public, max-age=60');
+      return json(res, 200, {
+        app_name: m.app_name || 'JMC EDU',
+        college_name: m.college_name || 'Jamal Mohamed College',
+        college_tagline: m.college_tagline !== undefined ? m.college_tagline : '(Autonomous)',
+        college_place: m.college_place || 'Tiruchirappalli'
+      });
+    }
+
     const me = auth(req);
     if (!me) return json(res, 401, { error: 'Please log in again' });
     await v18(sql);
@@ -777,7 +790,7 @@ module.exports = async (req, res) => {
         if(req.method==='GET'){const rows=await sql`SELECT key,value FROM app_settings ORDER BY key`;return json(res,200,{settings:Object.fromEntries(rows.map(r=>[r.key,r.value]))});}
         if(req.method==='POST'){
           const b=await readBody(req);
-          const allowed=['cia_weight','assignment_weight','attendance_weight','library_weight','cia_raw_max','cia_pass','internal_pass','external_pass','external_max','upi_id','payee_name','exam_fee_note','principal_name','vice_principal_name','college_calendar_info'];
+          const allowed=['cia_weight','assignment_weight','attendance_weight','library_weight','cia_raw_max','cia_pass','internal_pass','external_pass','external_max','upi_id','payee_name','exam_fee_note','principal_name','vice_principal_name','college_calendar_info','app_name','college_name','college_tagline','college_place'];
           const entries=Object.entries(b).filter(([k])=>allowed.includes(k));
           if(!entries.length)return json(res,400,{error:'No settings provided'});
           const merged=Object.fromEntries((await sql`SELECT key,value FROM app_settings`).map(r=>[r.key,r.value]));
@@ -887,8 +900,8 @@ module.exports = async (req, res) => {
           const cid = parseInt(q.class_id || '0');
           if (cid && !(await inMyDept(cid))) return json(res, 403, { error: 'Outside your department' });
           const rows = cid
-            ? await sql`SELECT s.id, s.name, s.reg_no, s.roll_no, u.mobile, c.name AS class_name, s.class_id FROM students s JOIN users u ON u.id = s.user_id JOIN classes c ON c.id = s.class_id WHERE s.class_id = ${cid} ORDER BY s.roll_no NULLS LAST, s.name`
-            : await sql`SELECT s.id, s.name, s.reg_no, s.roll_no, u.mobile, c.name AS class_name, s.class_id FROM students s JOIN users u ON u.id = s.user_id JOIN classes c ON c.id = s.class_id ORDER BY s.class_id, s.roll_no NULLS LAST, s.name`;
+            ? await sql`SELECT s.id, s.name, s.reg_no, s.roll_no, u.mobile, c.name AS class_name, s.class_id FROM students s LEFT JOIN users u ON u.id = s.user_id JOIN classes c ON c.id = s.class_id WHERE s.class_id = ${cid} ORDER BY s.roll_no NULLS LAST, s.name`
+            : await sql`SELECT s.id, s.name, s.reg_no, s.roll_no, u.mobile, c.name AS class_name, s.class_id FROM students s LEFT JOIN users u ON u.id = s.user_id JOIN classes c ON c.id = s.class_id ORDER BY s.class_id, s.roll_no NULLS LAST, s.name`;
           return json(res, 200, { students: rows });
         }
         if (req.method === 'POST') {
@@ -918,6 +931,48 @@ module.exports = async (req, res) => {
           await sql`DELETE FROM users WHERE id = ${st[0].user_id}`;
           return json(res, 200, { ok: true });
         }
+      }
+
+      if (route === 'admin/import-students' && req.method === 'POST') {
+        const b = await readBody(req);
+        const cid = Number(b.class_id);
+        if (!cid) return json(res, 400, { error: 'Class required' });
+        if (!(await inMyDept(cid))) return json(res, 403, { error: 'Outside your department' });
+        const cls = await sql`SELECT id FROM classes WHERE id = ${cid}`;
+        if (!cls.length) return json(res, 404, { error: 'Class not found' });
+        const rows = Array.isArray(b.rows) ? b.rows.slice(0, 500) : [];
+        if (!rows.length) return json(res, 400, { error: 'No rows to import' });
+        const results = { inserted: 0, skipped: [] };
+        const seenReg = new Set(), seenMob = new Set();
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i] || {};
+          const name = String(r.name || '').trim().slice(0, 120);
+          const reg = String(r.reg_no || '').trim().slice(0, 20);
+          const roll = String(r.roll_no || '').trim().slice(0, 20) || null;
+          const mobile = cleanMobile(r.mobile);
+          if (!name || !reg) { results.skipped.push({ row: i + 1, reg_no: reg || null, reason: 'Missing name or register number' }); continue; }
+          if (seenReg.has(reg.toUpperCase())) { results.skipped.push({ row: i + 1, reg_no: reg, reason: 'Duplicate register number inside file' }); continue; }
+          const dupe = await sql`SELECT id FROM students WHERE reg_no = ${reg}`;
+          if (dupe.length) { results.skipped.push({ row: i + 1, reg_no: reg, reason: 'Register number already exists' }); continue; }
+          let uid = null;
+          if (mobile) {
+            if (!/^\d{10}$/.test(mobile)) { results.skipped.push({ row: i + 1, reg_no: reg, reason: 'Mobile must be 10 digits' }); continue; }
+            if (seenMob.has(mobile)) { results.skipped.push({ row: i + 1, reg_no: reg, reason: 'Duplicate mobile inside file' }); continue; }
+            const du = await sql`SELECT id FROM users WHERE mobile = ${mobile}`;
+            if (du.length) { results.skipped.push({ row: i + 1, reg_no: reg, reason: 'Mobile number already used' }); continue; }
+            const pw = String(r.password || 'student123').slice(0, 60);
+            const u = await sql`INSERT INTO users (mobile, password_hash, role, name) VALUES (${mobile}, ${hashPassword(pw)}, 'student', ${name}) RETURNING id`;
+            uid = u[0].id; seenMob.add(mobile);
+          }
+          try {
+            await sql`INSERT INTO students (user_id, class_id, reg_no, roll_no, name) VALUES (${uid}, ${cid}, ${reg}, ${roll}, ${name})`;
+            results.inserted++; seenReg.add(reg.toUpperCase());
+          } catch (e) {
+            if (uid) await sql`DELETE FROM users WHERE id = ${uid}`;
+            results.skipped.push({ row: i + 1, reg_no: reg, reason: 'Could not insert this row' });
+          }
+        }
+        return json(res, 200, { ok: true, ...results });
       }
 
       if (route === 'admin/subjects') {
