@@ -9,6 +9,21 @@ function db() {
   return _sql;
 }
 
+/* One bounded retry for transient Neon proxy/driver failures (e.g. "Database request failed"
+   from the Neon HTTP proxy). Only safe for idempotent statements; applied to v16's required
+   ALTER and the attendance write path, whose inserts are ON CONFLICT upserts. */
+function isTransientDbError(e) {
+  const m = String((e && e.message) || e || '');
+  return /database request failed|fetch failed|error connecting to database|connection terminated|connection reset|socket hang up|etimedout|econnreset|statement timeout/i.test(m);
+}
+async function dbRetry(fn) {
+  try { return await fn(); } catch (e) {
+    if (!isTransientDbError(e)) throw e;
+    await new Promise(r => setTimeout(r, 400));
+    return await fn();
+  }
+}
+
 /* ---------- auth helpers ---------- */
 function signToken(payload) {
   const body = Buffer.from(JSON.stringify({ ...payload, exp: Date.now() + 1000 * 60 * 60 * 24 * 30 })).toString('base64url');
@@ -252,7 +267,7 @@ function consolidatedSheets(d, kind) {
 }
 
 const RANK={parent:-1,student:0,staff:1,incharge:2,admin:3,superadmin:4};
-async function v16(sql){ if(global._v16) return; await sql`ALTER TABLE attendance ADD COLUMN IF NOT EXISTS reason TEXT`; try{ await sql`ALTER TABLE students ALTER COLUMN roll_no TYPE TEXT`; }catch(e){} try{ await sql`ALTER TABLE attendance DROP CONSTRAINT IF EXISTS attendance_status_check`; await sql`ALTER TABLE attendance ADD CONSTRAINT attendance_status_check CHECK (status IN ('present','absent','od','leave','holiday'))`; }catch(e){} try{ await sql`ALTER TABLE exam_fees DROP CONSTRAINT IF EXISTS exam_fees_status_check`; await sql`ALTER TABLE exam_fees ADD CONSTRAINT exam_fees_status_check CHECK (status IN ('paid','due','unpaid'))`; }catch(e){} try{ await sql`ALTER TABLE college_attachments DROP CONSTRAINT IF EXISTS college_attachments_check`; await sql`ALTER TABLE college_attachments ADD CONSTRAINT college_attachments_check CHECK ((kind='calendar' AND class_id IS NOT NULL AND subject_id IS NULL) OR ((kind='syllabus' OR kind='material') AND subject_id IS NOT NULL AND class_id IS NULL))`; }catch(e){} global._v16=1; }
+async function v16(sql){ if(global._v16) return; await dbRetry(() => sql`ALTER TABLE attendance ADD COLUMN IF NOT EXISTS reason TEXT`); try{ await sql`ALTER TABLE students ALTER COLUMN roll_no TYPE TEXT`; }catch(e){} try{ await sql`ALTER TABLE attendance DROP CONSTRAINT IF EXISTS attendance_status_check`; await sql`ALTER TABLE attendance ADD CONSTRAINT attendance_status_check CHECK (status IN ('present','absent','od','leave','holiday'))`; }catch(e){} try{ await sql`ALTER TABLE exam_fees DROP CONSTRAINT IF EXISTS exam_fees_status_check`; await sql`ALTER TABLE exam_fees ADD CONSTRAINT exam_fees_status_check CHECK (status IN ('paid','due','unpaid'))`; }catch(e){} try{ await sql`ALTER TABLE college_attachments DROP CONSTRAINT IF EXISTS college_attachments_check`; await sql`ALTER TABLE college_attachments ADD CONSTRAINT college_attachments_check CHECK ((kind='calendar' AND class_id IS NOT NULL AND subject_id IS NULL) OR ((kind='syllabus' OR kind='material') AND subject_id IS NOT NULL AND class_id IS NULL))`; }catch(e){} global._v16=1; }
 async function v17(sql){ if(global._v17) return;
 try{ await sql`CREATE INDEX IF NOT EXISTS idx_att_student_subject ON attendance(student_id,subject_id)`; }catch(e){}
 try{ await sql`CREATE INDEX IF NOT EXISTS idx_att_class_date_hour ON attendance(class_id,date,hour)`; }catch(e){}
@@ -885,9 +900,9 @@ module.exports = async (req, res) => {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !hour || !Array.isArray(b.records))
           return json(res, 400, { error: 'date, hour and records required' });
         const wd = new Date(date + 'T12:00:00Z').getUTCDay();
-        const dayRow = await sql`SELECT day_order FROM date_day_orders WHERE class_id=${Number(req.method==='POST' ? b.class_id : q.class_id)} AND date=${date}`;
+        const dayRow = await dbRetry(() => sql`SELECT day_order FROM date_day_orders WHERE class_id=${Number(req.method==='POST' ? b.class_id : q.class_id)} AND date=${date}`);
         const dayOrder=dayRow.length?dayRow[0].day_order:(wd===0?7:wd);
-        const tt = await sql`SELECT subject_id, class_id FROM timetable WHERE weekday = ${dayOrder} AND hour = ${hour} AND class_id = ${parseInt(b.class_id || '0')}`;
+        const tt = await dbRetry(() => sql`SELECT subject_id, class_id FROM timetable WHERE weekday = ${dayOrder} AND hour = ${hour} AND class_id = ${parseInt(b.class_id || '0')}`);
         if (!tt.length) return json(res, 400, { error: 'No subject scheduled for this class, day and hour' });
         if (!(await inMyDept(tt[0].class_id))) return json(res, 403, { error: 'Outside your department' });
         const subjectId = tt[0].subject_id;
@@ -895,14 +910,14 @@ module.exports = async (req, res) => {
           const st0 = String(r.status || 'present');
           return { sid: Number(r.student_id), status: ['absent','od','leave','holiday'].includes(st0) ? st0 : 'present', reason: String(r.reason || '').slice(0, 300) || null };
         }).filter(r => Number.isFinite(r.sid));
-        const memberRows = normR.length ? await sql('SELECT id FROM students WHERE id = ANY($1) AND class_id = $2', [normR.map(r => r.sid), tt[0].class_id]) : [];
+        const memberRows = normR.length ? await dbRetry(() => sql('SELECT id FROM students WHERE id = ANY($1) AND class_id = $2', [normR.map(r => r.sid), tt[0].class_id])) : [];
         const memberSet = new Set(memberRows.map(m => m.id));
         const okR = normR.filter(r => memberSet.has(r.sid));
         let saved = 0;
         if (okR.length) {
-          await sql(
+          await dbRetry(() => sql(
             'INSERT INTO attendance (student_id, subject_id, date, hour, status, reason, marked_by, marked_at) SELECT * FROM unnest($1::int[], $2::int[], $3::date[], $4::int[], $5::text[], $6::text[], $7::int[], $8::timestamptz[]) ON CONFLICT (student_id, date, hour) DO UPDATE SET status = EXCLUDED.status, subject_id = EXCLUDED.subject_id, reason = EXCLUDED.reason, marked_by = EXCLUDED.marked_by, marked_at = now()',
-            [okR.map(r => r.sid), okR.map(() => subjectId), okR.map(() => date), okR.map(() => hour), okR.map(r => r.status), okR.map(r => r.reason), okR.map(() => me.uid), okR.map(() => new Date().toISOString())]);
+            [okR.map(r => r.sid), okR.map(() => subjectId), okR.map(() => date), okR.map(() => hour), okR.map(r => r.status), okR.map(r => r.reason), okR.map(() => me.uid), okR.map(() => new Date().toISOString())]));
           saved = okR.length;
         }
         return json(res, 200, { ok: true, saved, subject_id: subjectId });

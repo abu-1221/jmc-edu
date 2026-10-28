@@ -165,7 +165,7 @@ async function t(name, fn) { try { await fn(); results.push('PASS ' + name); } c
       { name: 'Imp One', reg_no: '26IMP001', roll_no: 'R1', mobile: '9800000001' },
       { name: 'Imp Two', reg_no: '26IMP002', roll_no: 'R2' },
       { name: '', reg_no: '26IMP003' },
-      { name: 'Imp Dupe', reg_no: '26PCS001' },
+      { name: 'Imp Dupe', reg_no: '99SEED01' },
       { name: 'Imp BadMob', reg_no: '26IMP004', mobile: '123' },
       { name: 'Imp One Again', reg_no: '26IMP001' },
       { name: 'Imp DupeMob', reg_no: '26IMP005', mobile: '9800000001' }
