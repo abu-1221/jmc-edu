@@ -879,18 +879,19 @@ module.exports = async (req, res) => {
         if (!tt.length) return json(res, 400, { error: 'No subject scheduled for this class, day and hour' });
         if (!(await inMyDept(tt[0].class_id))) return json(res, 403, { error: 'Outside your department' });
         const subjectId = tt[0].subject_id;
+        const normR = b.records.map(r => {
+          const st0 = String(r.status || 'present');
+          return { sid: Number(r.student_id), status: ['absent','od','leave','holiday'].includes(st0) ? st0 : 'present', reason: String(r.reason || '').slice(0, 300) || null };
+        }).filter(r => Number.isFinite(r.sid));
+        const memberRows = normR.length ? await sql('SELECT id FROM students WHERE id = ANY($1) AND class_id = $2', [normR.map(r => r.sid), tt[0].class_id]) : [];
+        const memberSet = new Set(memberRows.map(m => m.id));
+        const okR = normR.filter(r => memberSet.has(r.sid));
         let saved = 0;
-        for (const r of b.records) {
-          const st0 = String(r.status || 'present'); const status = ['absent','od','leave','holiday'].includes(st0) ? st0 : 'present';
-          const reason = String(r.reason || '').slice(0, 300) || null;
-          const member=await sql`SELECT id FROM students WHERE id=${Number(r.student_id)} AND class_id=${tt[0].class_id}`;
-          if(!member.length)continue;
-          await sql`
-            INSERT INTO attendance (student_id, subject_id, date, hour, status, reason, marked_by, marked_at)
-            VALUES (${parseInt(r.student_id)}, ${subjectId}, ${date}, ${hour}, ${status}, ${reason}, ${me.uid}, now())
-            ON CONFLICT (student_id, date, hour)
-            DO UPDATE SET status = EXCLUDED.status, subject_id = EXCLUDED.subject_id, reason = EXCLUDED.reason, marked_by = EXCLUDED.marked_by, marked_at = now()`;
-          saved++;
+        if (okR.length) {
+          await sql(
+            'INSERT INTO attendance (student_id, subject_id, date, hour, status, reason, marked_by, marked_at) SELECT * FROM unnest($1::int[], $2::int[], $3::date[], $4::int[], $5::text[], $6::text[], $7::int[], $8::timestamptz[]) ON CONFLICT (student_id, date, hour) DO UPDATE SET status = EXCLUDED.status, subject_id = EXCLUDED.subject_id, reason = EXCLUDED.reason, marked_by = EXCLUDED.marked_by, marked_at = now()',
+            [okR.map(r => r.sid), okR.map(() => subjectId), okR.map(() => date), okR.map(() => hour), okR.map(r => r.status), okR.map(r => r.reason), okR.map(() => me.uid), okR.map(() => new Date().toISOString())]);
+          saved = okR.length;
         }
         return json(res, 200, { ok: true, saved, subject_id: subjectId });
       }
