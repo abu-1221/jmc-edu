@@ -344,6 +344,18 @@ module.exports = async (req, res) => {
 
     const me = auth(req);
     if (!me) return json(res, 401, { error: 'Please log in again' });
+    if (me.role === 'student') {
+      // The user_id -> student link lives in the DB, not the token. Re-resolve on every
+      // request so sid-less or stale-sid sessions (old tokens, link created after login)
+      // recover automatically. Identity still comes from the signed token; this only
+      // restores the same association login itself uses. Genuinely unlinked accounts
+      // still get Student not found.
+      try {
+        const stl = await sql`SELECT id, class_id, reg_no FROM students WHERE user_id = ${me.uid} LIMIT 1`;
+        if (stl.length) { me.sid = stl[0].id; me.cid = stl[0].class_id; me.reg_no = stl[0].reg_no; }
+        else { me.sid = null; me.cid = null; me.reg_no = null; }
+      } catch (e) { /* on lookup failure keep token values unchanged */ }
+    }
     await v18(sql);
     const rank = RANK[me.role] === undefined ? -1 : RANK[me.role];
     let myDept = null;
