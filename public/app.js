@@ -6,6 +6,7 @@ document.addEventListener('click', function (e) {
   const r = e.target.closest && e.target.closest('[data-retry]');
   if (r && typeof route === 'function') route();
 });
+const loadQr=()=>new Promise((res,rej)=>{if(window.qrcode)return res();const sc=document.createElement('script');sc.src='/vendor/qrcode.min.js';sc.onload=()=>res();sc.onerror=()=>rej(new Error('Could not load the QR generator. Check your connection and try again.'));document.head.appendChild(sc);});
 /* ================= core ================= */
 const $app = document.getElementById('app');
 const $ovl = document.getElementById('ovl');
@@ -1458,7 +1459,8 @@ async function pageSQR(){
       const msg=document.getElementById('qrmsg'),show=document.getElementById('qrshow');msg.innerHTML='';show.innerHTML='';
       try{
         const r=await api('admin/qr-token',{method:'POST',body:{class_id:Number(val('qcls')),hour:Number(val('qhour'))}});
-        show.innerHTML='<div class="card" style="text-align:center"><div class="muted">Show this to the class - valid 15 minutes</div><div class="codebox">'+r.code+'</div><img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data='+r.code+'" style="width:200px;height:200px" alt="QR"><div class="muted" style="margin-top:8px">Students open Attendance and enter the code.</div></div>';
+        show.innerHTML='<div class="card" style="text-align:center"><div class="muted">Show this to the class - valid 15 minutes</div><div class="codebox">'+r.code+'</div><img id="qrimg" style="width:200px;height:200px" alt="QR"><div class="muted" style="margin-top:8px">Students open Attendance and enter the code.</div></div>';
+        loadQr().then(()=>{const q=qrcode(0,'M');q.addData(r.code);q.make();const im=document.getElementById('qrimg');if(im)im.src=q.createDataURL(7,4);}).catch(()=>{const im=document.getElementById('qrimg');if(im)im.style.display='none';});
       }catch(e){ msg.innerHTML='<div class="err">'+esc(e.message)+'</div>'; }
     };
   }catch(e){ $app.innerHTML=hd('QR Attendance','',{back:true})+errPage(e)+bnavFor(''); }
