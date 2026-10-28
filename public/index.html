@@ -1219,9 +1219,9 @@ async function pageSManage(){
       '<div class="card"><h3>Add student</h3>'+
       field('sn','Name','text','placeholder="Full name"')+field('sr','Register number','text','placeholder="e.g. 21CS016"')+
       field('sm','Mobile number (login)','tel','inputmode="numeric" maxlength="10" placeholder="10-digit mobile"')+
-      field('sp','Password','text','placeholder="Default: student123"')+
+      field('sp','Password','text','placeholder="Optional initial password"')+
       '<div id="smsg"></div><button class="btn" id="sadd">Add student</button></div>'+
-      '<div class="card"><h3>Import students from Excel</h3><p class="muted">Upload an .xlsx or .csv file with these column headings: <b>name</b>, <b>reg_no</b> (register number), <b>roll_no</b> (optional), <b>mobile</b> (optional, 10-digit - creates a student login), <b>password</b> (optional, default student123). Every row goes into the class selected above.</p>'+
+      '<div class="card"><h3>Import students from Excel</h3><p class="muted">Upload an .xlsx or .csv file with these column headings: <b>name</b>, <b>reg_no</b> (register number), <b>roll_no</b> (optional), <b>mobile</b> (optional, 10-digit - creates a student login), <b>password</b> (optional; if blank, a standard initial password is set - share it privately with the student and ask them to change it). Every row goes into the class selected above.</p>'+
       '<button class="btn ghost sm" id="imptpl" style="margin-bottom:10px">Download sample Excel</button><br>'+
       '<input type="file" id="impf" accept=".xlsx,.xls,.csv" style="margin-top:4px">'+
       '<div id="imprev"></div><div id="impmsg"></div>'+
@@ -1231,7 +1231,7 @@ async function pageSManage(){
       document.getElementById('stq').oninput=e=>{const qq=e.target.value.toLowerCase();document.querySelectorAll('#stlist .rosteritem').forEach(x=>{x.style.display=x.textContent.toLowerCase().includes(qq)?'':'none';});};
       document.getElementById('sadd').onclick=async()=>{
         const msg=document.getElementById('smsg');
-        const b={name:val('sn'),reg_no:val('sr'),mobile:val('sm'),password:val('sp')||'student123',class_id:cid};
+        const b={name:val('sn'),reg_no:val('sr'),mobile:val('sm'),password:val('sp'),class_id:cid};
         if(!b.name||!b.reg_no||!/^\d{10}$/.test(b.mobile)){msg.innerHTML='<div class="err">Fill name, register number and a valid 10-digit mobile</div>';return;}
         try{await api('admin/students',{method:'POST',body:b});msg.innerHTML='<div class="ok">Student added</div>';setTimeout(pageSManage,600);}catch(e){msg.innerHTML='<div class="err">'+esc(e.message)+'</div>';}
       };
@@ -1241,7 +1241,7 @@ async function pageSManage(){
       const normKey=k=>String(k||'').trim().toLowerCase().replace(/[\s\-]+/g,'_');
       const parseRows=(json)=>json.map(r=>{const o={};for(const k of Object.keys(r))o[normKey(k)]=r[k];return{name:o.name||o.student_name||o.student||'',reg_no:o.reg_no||o.register_number||o.register_no||o.regno||o.reg||'',roll_no:o.roll_no||o.roll_number||o.roll||'',mobile:o.mobile||o.mobile_number||o.phone||'',password:o.password||''};});
       document.getElementById('imptpl').onclick=async()=>{
-        try{await loadXlsx();const ws=XLSX.utils.aoa_to_sheet([['name','reg_no','roll_no','mobile','password'],['Aarav Kumar','26PCS101','26PS9101','9876500001','student123'],['Diya Lakshmi','26PCS102','26PS9102','','']]);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Students');XLSX.writeFile(wb,'student-import-sample.xlsx');}catch(e){alert(e.message);}
+        try{await loadXlsx();const ws=XLSX.utils.aoa_to_sheet([['name','reg_no','roll_no','mobile','password'],['Aarav Kumar','26PCS101','26PS9101','9876500001',''],['Diya Lakshmi','26PCS102','26PS9102','','']]);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Students');XLSX.writeFile(wb,'student-import-sample.xlsx');}catch(e){alert(e.message);}
       };
       document.getElementById('impf').onchange=async(e)=>{
         const f=e.target.files[0],pv=document.getElementById('imprev'),mg=document.getElementById('impmsg'),go=document.getElementById('impgo');
