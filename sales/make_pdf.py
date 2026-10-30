@@ -4,13 +4,13 @@ from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
 
-ACCENT = colors.HexColor('#6a5ae0'); DARK = colors.HexColor('#23203a'); GREY = colors.HexColor('#55556a')
+ACCENT = colors.HexColor('#1f3864'); DARK = colors.HexColor('#232833'); GREY = colors.HexColor('#555c66')
 def st(name, **kw):
-    base = dict(fontName='Helvetica', fontSize=9.5, leading=13, textColor=DARK)
+    base = dict(fontName='Helvetica', fontSize=9.5, leading=12.6, textColor=DARK)
     base.update(kw); return ParagraphStyle(name, **base)
 H1 = st('H1', fontName='Helvetica-Bold', fontSize=20, leading=24, textColor=ACCENT)
 SUB = st('SUB', fontSize=11, leading=15, textColor=GREY)
-H2 = st('H2', fontName='Helvetica-Bold', fontSize=12.5, leading=16, textColor=ACCENT, spaceBefore=12, spaceAfter=4)
+H2 = st('H2', fontName='Helvetica-Bold', fontSize=12, leading=15, textColor=ACCENT, spaceBefore=9, spaceAfter=3)
 BODY = st('BODY', spaceAfter=4)
 SMALL = st('SMALL', fontSize=8.5, leading=11.5, textColor=GREY)
 CELL = st('CELL', fontSize=8.8, leading=11.5)
@@ -41,8 +41,8 @@ rows = [
 ]
 t = Table(rows, colWidths=[34*mm, 144*mm])
 t.setStyle(TableStyle([
-    ('BACKGROUND', (0,0), (-1,0), ACCENT), ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, colors.HexColor('#f4f4fd')]),
-    ('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#c9c9ec')), ('VALIGN', (0,0), (-1,-1), 'TOP'),
+    ('BACKGROUND', (0,0), (-1,0), ACCENT), ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, colors.HexColor('#eef2f7')]),
+    ('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#c2cde0')), ('VALIGN', (0,0), (-1,-1), 'TOP'),
     ('LEFTPADDING', (0,0), (-1,-1), 5), ('RIGHTPADDING', (0,0), (-1,-1), 5), ('TOPPADDING', (0,0), (-1,-1), 4), ('BOTTOMPADDING', (0,0), (-1,-1), 4)]))
 E.append(t)
 
@@ -75,8 +75,8 @@ rows = [
 ]
 t = Table(rows, colWidths=[48*mm, 32*mm, 98*mm])
 t.setStyle(TableStyle([
-    ('BACKGROUND', (0,0), (-1,0), ACCENT), ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, colors.HexColor('#f4f4fd')]),
-    ('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#c9c9ec')), ('VALIGN', (0,0), (-1,-1), 'TOP'),
+    ('BACKGROUND', (0,0), (-1,0), ACCENT), ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, colors.HexColor('#eef2f7')]),
+    ('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#c2cde0')), ('VALIGN', (0,0), (-1,-1), 'TOP'),
     ('LEFTPADDING', (0,0), (-1,-1), 5), ('RIGHTPADDING', (0,0), (-1,-1), 5), ('TOPPADDING', (0,0), (-1,-1), 4), ('BOTTOMPADDING', (0,0), (-1,-1), 4)]))
 PR.append(t)
 PR.append(Spacer(1, 3))
@@ -84,6 +84,6 @@ PR.append(Paragraph("Pricing assumptions: current demo hosting (Vercel Hobby) is
 E.append(KeepTogether(PR))
 
 E.append(Paragraph('Readiness notes (internal)', H2))
-E.append(Paragraph("The current deployment is a demonstration environment: the college structure holds 85 class records, of which 10 are populated with 250 demo students (25 original demo records plus 225 added in this upgrade); of those, only one class currently carries a full timetable, and the remaining 75 class records are empty (no students). No real student records. The parent role and the items in the Verified live list above are verified on the production deployment; the Android app currently distributed remains the earlier build; a rebuilt, device-verified app (nine of nine on-device checks on 30 October 2026) is prepared for rollout; the rollout itself is on internal hold pending the remaining checks below. All 30 demonstration login accounts (1 super admin, 1 admin, 1 in-charge, 1 staff, 1 parent, 25 students) use default passwords that were publicly visible on the sign-in page until 28 October; they remain active for now and must be treated as exposed. Rotating them to owner-chosen credentials before any real-college rollout rests with the owner. The admin user list previously disclosed demo passwords to administrators; that disclosure was removed and the removal verified on 28 October. New administrator credentials are collected only through a secure vault link, never in chat or documents. Remaining test gaps, stated explicitly: super-admin account reset/delete and other credential mutations are intentionally NOT executed on production; they are now exercised and passing on an isolated local copy of the full system (account create, password reset, account and student removal), so the code paths are tested while production data stays untouched; rotation of the 30 exposed demonstration accounts waits on the owner's choice; remaining gaps, stated explicitly: on-device verification of Excel import upload remains open; the UPI payment link targets Google Pay specifically rather than any UPI app (widening it is a small, safe change - no payment is ever processed inside the app); offline use is KNOWN unsupported - the app has no offline mode or sync, so this is an unmet requirement, not merely an untested one.", BODY))
+E.append(Paragraph("The current deployment is a demonstration environment: 85 class records, 10 populated with 250 demo students (25 original plus 225 added in this upgrade), one class with a full timetable, the remaining 75 empty. No real student records. The parent role and the items in the Verified live list above are verified on the production deployment; the currently distributed APK remains the earlier build; a rebuilt update passed all nine on-device checks on 30 October 2026 and is not yet distributed. All 30 demonstration login accounts (1 super admin, 1 admin, 1 in-charge, 1 staff, 1 parent, 25 students) use default passwords that were publicly visible on the sign-in page until 28 October; they remain active and must be treated as exposed. Rotating them to owner-chosen credentials before any real-college rollout rests with the owner; the earlier demo-password disclosure in the admin user list was removed and verified on 28 October, and new administrator credentials are collected only through a secure vault link, never in chat or documents. Remaining test gaps: super-admin account reset/delete and other credential mutations are intentionally not executed on production; they pass on an isolated local copy of the full system (account create, password reset, account and student removal), and rotation of the 30 exposed demonstration accounts waits on the owner's choice. On-device verification of Excel import upload remains open; the UPI payment link targets Google Pay specifically rather than any UPI app (widening it is a small, safe change - no payment is ever processed inside the app); offline use is currently unsupported - the app has no offline mode or sync.", BODY))
 doc.build(E)
 print('PDF v2 built')
