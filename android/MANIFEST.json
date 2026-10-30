@@ -1,0 +1,37 @@
+{
+  "component": "JMC EDU native Android shell (com.edutrack.app)",
+  "version": "v7c",
+  "built": "2026-10-30T18:53+05:30",
+  "app_sha256": "7891b182d094f9dce77ecbfb16ee651bcb16c33a9ccff2720da2e434230abbae",
+  "test_sha256": "dab1a65b2072bf240b0e2ed52d69dc29ba27a41e244414dde80074d6d7e0591b",
+  "signer_cert_sha256": "98dc6b0a3053c94d7dd9e3a60337977e5c2cfbc2fd2112a9c085e78ae752c8f0",
+  "signer_note": "same release cert as approved app7b; restored from user Vault, purged after signing",
+  "change_vs_v7b": [
+    "blob download: URL.createObjectURL results cached (FIFO cap 8, revoke cleanup); download anchors read the cached Blob directly via FileReader instead of blob: XHR (XHR kept only as fallback and now reports errors)",
+    "native etDl onPostMessage entry log before origin/main-frame gate; reject log; JS error branch",
+    "FileReader onerror surfaces error instead of silent drop"
+  ],
+  "local_verification": [
+    "injected JS node --check clean",
+    "simulated DOM 8/8: cached path no-XHR valid xlsx dataURL, revoke cleanup, FIFO cap, XHR fallback, xhr/fr error posts, 3s dedupe, foreign-origin refusal",
+    "SafeDl JVM harness 22/22 PASS",
+    "live-origin real-Chromium end-to-end: SheetJS writeFile -> postMessage with PK-magic xlsx payload (len 21321), XHR count 0"
+  ],
+  "device_verification": {
+    "matrix": "matrix-nwden1w5sc1sa",
+    "execution": "9022438193934097931",
+    "device": "Galaxy A03s, API 33, en, portrait",
+    "result": "9/9 PASS (previously 8/9 with shell_download_excel failing)",
+    "console": "https://console.firebase.google.com/u/1/project/jmc-test-fc01d/testlab/histories/bh.c7c37b376cfc39a0/matrices/9022438193934097931",
+    "cases": "role_admin, role_incharge, role_parent, role_staff, role_student, role_superadmin (scoped login/home/module markers/unknown-route fallback/hardware back/logout confirm), shell_dialog_logout_cancel (cancel keeps session), shell_route_race (route stability), shell_download_excel (Manage download: file present in /sdcard/Download, size>1000, PK magic bytes - all asserted by harness, passed)",
+    "download_log_chain": "etDl onPostMessage origin=https://edutrack-two-mauve.vercel.app main=true -> saveBlob start name=student-import-sample.xlsx dataLen=21869 -> TestRunner finished, no assertion failure"
+  },
+  "scope_gaps_not_verified": [
+    "actual Excel import upload on device",
+    "UPI intent opening on device",
+    "offline behavior, download-manager chooser variants",
+    "10k-user capacity (plan-only; no live load approved)",
+    "credential rotation (not approved)"
+  ],
+  "holds": "APK swap/deploy/publish held by main; served APK unchanged"
+}
