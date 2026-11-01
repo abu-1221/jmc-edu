@@ -622,7 +622,7 @@ async function pageTimetable(){
     const todayOrder=att.dayOrder||null;
     const dbase=new Date(istToday()+'T12:00:00');
     const tnum=((dbase.getDay()+6)%7)+1;
-    const dlab=n=>{const dd=new Date(dbase);dd.setDate(dd.getDate()+((n-tnum+7)%7));return dd.getDate()+' '+dd.toLocaleDateString('en-GB',{month:'short'});};
+    const dlab=n=>{const dd=new Date(dbase);dd.setDate(dd.getDate()-(((tnum-n)%7+7)%7));return dd.getDate()+' '+dd.toLocaleDateString('en-GB',{month:'short'});};
     const days=dayTabs(d.periods);
     const maxHour=Math.max(periodCount(),...d.periods.map(p=>p.hour),0);
     const mins=Number(TT().period_minutes)||0;

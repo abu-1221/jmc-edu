@@ -226,7 +226,7 @@ const out = []; const ok = (m) => { out.push('PASS ' + m); };
   let sget = await api(admTk, 'admin/settings');
   assert.equal(sget.settings.day_start_time, '08:45', 'start time saved');
   assert.equal(sget.settings.attendance_continuation_below, '70', 'continuation limit saved');
-  await admin.evaluate(() => document.getElementById('saveday').scrollIntoView({ block: 'center' })); await new Promise(r => setTimeout(r, 400));
+  await admin.evaluate(() => { document.getElementById('dcount').closest('.card').scrollIntoView({ block: 'start' }); window.scrollBy(0, -8); }); await new Promise(r => setTimeout(r, 400));
   await viewShot(admin, '33-admin-settings');
   await admin.evaluate(() => document.getElementById('savelimits').scrollIntoView({ block: 'center' })); await new Promise(r => setTimeout(r, 400));
   await viewShot(admin, '34-admin-settings-bottom');
