@@ -620,15 +620,13 @@ async function pageTimetable(){
     const d=await api('college/timetable');
     const att=await api('student/attendance');
     const todayOrder=att.dayOrder||null;
-    const dbase=new Date(istToday()+'T12:00:00');
-    const tnum=((dbase.getDay()+6)%7)+1;
-    const dlab=n=>{const dd=new Date(dbase);dd.setDate(dd.getDate()-(((tnum-n)%7+7)%7));return dd.getDate()+' '+dd.toLocaleDateString('en-GB',{month:'short'});};
+    const dlab=n=>{const iso=(d.dayDates||{})[n];if(!iso)return '';const dd=new Date(iso+'T12:00:00');return dd.getDate()+' '+dd.toLocaleDateString('en-GB',{month:'short'});};
     const days=dayTabs(d.periods);
     const maxHour=Math.max(periodCount(),...d.periods.map(p=>p.hour),0);
     const mins=Number(TT().period_minutes)||0;
     const cell=(n,h)=>d.periods.find(p=>p.weekday===n&&p.hour===h);
     let html=hd('Time Table','Day-order x hour'+(mins?' · '+mins+' min per period':''));
-    html+='<div class="card" style="padding:10px 8px"><div class="tblwrap"><table class="mg" style="min-width:'+(120+days.length*96)+'px"><thead><tr><th class="nm">Hour</th>'+days.map(n=>'<th'+(n===todayOrder?' style="background:#e0e7ff"':'')+'>Day '+n+'<br><span class="mx">'+dlab(n)+(n===todayOrder?' · today':'')+'</span></th>').join('')+'</tr></thead><tbody>'+
+    html+='<div class="card" style="padding:10px 8px"><div class="tblwrap"><table class="mg" style="min-width:'+(120+days.length*96)+'px"><thead><tr><th class="nm">Hour</th>'+days.map(n=>'<th'+(n===todayOrder?' style="background:#e0e7ff"':'')+'>Day '+n+'<br><span class="mx">'+[dlab(n),n===todayOrder?'today':null].filter(Boolean).join(' · ')+'</span></th>').join('')+'</tr></thead><tbody>'+
       Array.from({length:maxHour},(_,i)=>i+1).map(h=>'<tr><td class="nm"><b>Hour '+h+'</b>'+(periodTime(h)?'<br><span class="muted" style="font-size:10.5px">'+periodTime(h)+'</span>':'')+'</td>'+days.map(n=>{const p=cell(n,h);return '<td>'+(p?'<b style="font-size:12px">'+esc(p.subject)+'</b><br><span class="muted" style="font-size:10.5px">'+esc(p.code)+(p.staff?' &middot; '+esc(p.staff):'')+'</span>':'<span class="muted">-</span>')+'</td>'}).join('')+'</tr>').join('')+
       '</tbody></table></div><div class="muted" style="margin-top:6px;font-size:11px">Swipe sideways for all day orders.</div></div>';
     const dates=(d.dayOrders||[]).slice(0,10);

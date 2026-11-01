@@ -134,9 +134,24 @@ async function v19(sql) {
     await sql`CREATE INDEX IF NOT EXISTS idx_attcorr_status ON attendance_corrections(status, created_at DESC)`;
     await sql`CREATE TABLE IF NOT EXISTS subject_mark_config (subject_id INT PRIMARY KEY REFERENCES subjects(id) ON DELETE CASCADE, internal_total NUMERIC NOT NULL, convert_to NUMERIC, components JSONB NOT NULL, updated_by INT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
     await sql`ALTER TABLE subject_submissions ADD COLUMN IF NOT EXISTS config_snapshot JSONB`;
-    await sql`INSERT INTO app_settings(key,value) VALUES('admin_role_label','Director'),('day_order_count','6'),('periods_per_day','10'),('period_minutes','75') ON CONFLICT (key) DO NOTHING`;
+    await sql`INSERT INTO app_settings(key,value) VALUES('admin_role_label','Director'),('day_order_count','5'),('periods_per_day','4'),('period_minutes','75') ON CONFLICT (key) DO NOTHING`;
   })().catch(e => { global._v19 = null; throw e; });
   return global._v19;
+}
+async function v20(sql) {
+  // One-time correction: the first v19 seed wrote compat maxima 6/10 as day/period settings.
+  // The owner-approved default is 5/4 (15:42 voice); the keys were verified absent before
+  // that seed ran, so values exactly '6'/'10' here are the seed, not owner settings.
+  if (global._v20) return global._v20;
+  global._v20 = (async () => {
+    const done = await sql`SELECT v FROM app_meta WHERE k='v20_dayfix'`;
+    if (!done.length) {
+      await sql`UPDATE app_settings SET value='5' WHERE key='day_order_count' AND value='6'`;
+      await sql`UPDATE app_settings SET value='4' WHERE key='periods_per_day' AND value='10'`;
+      await sql`INSERT INTO app_meta(k,v) VALUES('v20_dayfix','1') ON CONFLICT (k) DO NOTHING`;
+    }
+  })().catch(e => { global._v20 = null; throw e; });
+  return global._v20;
 }
 async function markConfigFor(sql, subjectId) {
   const rows = await sql`SELECT internal_total, convert_to, components FROM subject_mark_config WHERE subject_id=${subjectId}`;
@@ -500,6 +515,7 @@ module.exports = async (req, res) => {
     }
     await v18(sql);
     await v19(sql);
+    await v20(sql);
     const rank = RANK[me.role] === undefined ? -1 : RANK[me.role];
     let myDept = null;
     if (rank >= 1) { try { const dp = await sql`SELECT department_id FROM staff_profiles WHERE user_id=${me.uid}`; myDept = dp.length && dp[0].department_id ? Number(dp[0].department_id) : null; } catch (e) { myDept = null; } }
@@ -563,15 +579,22 @@ module.exports = async (req, res) => {
     if (route === 'college/timetable' && req.method === 'GET') {
       const cid = me.role === 'student' ? me.cid : Number(q.class_id);
       if (!cid) return json(res,400,{error:'Choose a class'});
-      const [periods,days] = await Promise.all([
+      const cntCfg = await getSettings(sql, ['day_order_count']);
+      const dayCnt = Number(cntCfg.day_order_count || 5) || 5;
+      const [periods,days,dayDates] = await Promise.all([
         sql`SELECT t.weekday,t.hour,s.id AS subject_id,s.name AS subject,s.code,d.syllabus,
           (SELECT string_agg(u.name, ', ') FROM subject_staff ss JOIN users u ON u.id=ss.staff_user_id WHERE ss.subject_id=s.id) AS staff,
           (SELECT string_agg(COALESCE(p.title,''), ', ') FROM subject_staff ss JOIN users u ON u.id=ss.staff_user_id LEFT JOIN staff_profiles p ON p.user_id=u.id WHERE ss.subject_id=s.id) AS staff_title,
           (SELECT string_agg(COALESCE(p.photo_url,''), ', ') FROM subject_staff ss JOIN users u ON u.id=ss.staff_user_id LEFT JOIN staff_profiles p ON p.user_id=u.id WHERE ss.subject_id=s.id) AS photo_url
           FROM timetable t JOIN subjects s ON s.id=t.subject_id LEFT JOIN subject_details d ON d.subject_id=s.id WHERE t.class_id=${cid} ORDER BY t.weekday,t.hour`,
-        sql`SELECT date::text AS date,day_order FROM date_day_orders WHERE class_id=${cid} ORDER BY date DESC LIMIT 60`
+        sql`SELECT date::text AS date,day_order FROM date_day_orders WHERE class_id=${cid} ORDER BY date DESC LIMIT 60`,
+        sql`SELECT DISTINCT ON (ord) ord, dt::text AS date FROM (
+              SELECT g::date AS dt, COALESCE(dd.day_order, CASE WHEN EXTRACT(ISODOW FROM g)::int <= ${dayCnt} THEN EXTRACT(ISODOW FROM g)::int ELSE NULL END) AS ord
+              FROM generate_series(CURRENT_DATE - 27, CURRENT_DATE, INTERVAL '1 day') g
+              LEFT JOIN date_day_orders dd ON dd.class_id=${cid} AND dd.date=g::date
+            ) x WHERE ord IS NOT NULL ORDER BY ord, dt DESC`
       ]);
-      return json(res,200,{periods,dayOrders:days});
+      return json(res,200,{periods,dayOrders:days,dayDates:Object.fromEntries(dayDates.map(r=>[r.ord,r.date]))});
     }
     if (route === 'college/attachment' && req.method === 'GET') {
       const id=Number(q.id);

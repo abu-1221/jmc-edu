@@ -9,14 +9,19 @@ async function call(who, method, path, body, raw) {
 async function t(name, fn) { try { await fn(); results.push('PASS ' + name); } catch (e) { results.push('FAIL ' + name + ' :: ' + e.message); process.exitCode = 1; } }
 (async () => {
   process.env.PORT = 0; const { server, db } = await init(); base = 'http://127.0.0.1:' + server.address().port;
+  // Simulate pre-fix production: v19's first deploy had seeded compat maxima 6/10 into
+  // app_settings (keys verified absent before that deploy). v20 must correct them to the
+  // owner-approved 5/4 default exactly once, without touching owner-set values.
+  await db.query("INSERT INTO app_settings(key,value) VALUES('day_order_count','6'),('periods_per_day','10') ON CONFLICT (key) DO NOTHING");
   for (const [w, m] of [['stu', '9000000001'], ['staff', '9000000002'], ['inch', '9000000003'], ['admin', '9000000004'], ['super', '9000000005'], ['staff2', '9000000006']]) { const r = await call(null, 'POST', 'login', { mobile: m, password: 'Pass@123' }); assert(r.token, 'login ' + w); tok[w] = r.token; }
   const sid = (n) => db.query('SELECT id FROM students WHERE name=$1', [n]).then(r => r.rows[0].id);
   const all = await db.query('SELECT id FROM students WHERE class_id=1 ORDER BY id'); const ids = all.rows.map(r => r.id);
   const s1 = ids[0], s2 = ids[1], s3 = ids[2], s5 = ids[4];
 
-  await t('v19 seeds preserve live capability: 6 day orders, 10 periods, 75 min, Director label, no thresholds', async () => {
+  await t('day settings: approved 5/4/75 default, one-time v20 correction of the earlier 6/10 seed, Director label, no thresholds', async () => {
     const r = await call('admin', 'GET', 'admin/settings');
-    assert.equal(r.settings.day_order_count, '6'); assert.equal(r.settings.periods_per_day, '10'); assert.equal(r.settings.period_minutes, '75'); assert.equal(r.settings.admin_role_label, 'Director');
+    assert.equal(r.settings.day_order_count, '5'); assert.equal(r.settings.periods_per_day, '4'); assert.equal(r.settings.period_minutes, '75'); assert.equal(r.settings.admin_role_label, 'Director');
+    const flag = await db.query("SELECT v FROM app_meta WHERE k='v20_dayfix'"); assert.equal(flag.rows.length, 1, 'v20 correction flag recorded');
     assert(!('attendance_continuation_below' in r.settings) || !r.settings.attendance_continuation_below); assert(!('attendance_redo_below' in r.settings) || !r.settings.attendance_redo_below);
     const b = await call(null, 'GET', 'public/branding'); assert.equal(b.branding ? b.branding.admin_role_label : b.admin_role_label, 'Director');
   });
@@ -52,7 +57,7 @@ async function t(name, fn) { try { await fn(); results.push('PASS ' + name); } c
     assert.equal((await mark('2026-10-21', [{ student_id: s3, status: 'present' }])).status, 200);
     assert.equal((await mark('2026-10-22', [{ student_id: s3, status: 'present' }])).status, 200);
     assert.equal((await mark('2026-10-23', [{ student_id: s3, status: 'absent' }])).status, 200);
-    assert.equal((await mark('2026-10-24', [{ student_id: s3, status: 'absent' }])).status, 200);
+    assert.equal((await mark('2026-10-28', [{ student_id: s3, status: 'absent' }])).status, 200);
     // student 2: subj3 4/4 + subj1 0/3 => 4/7 = 57.1 -> redo
     for (const d of ['2026-10-19', '2026-10-20', '2026-10-21']) assert.equal((await mark(d, [{ student_id: s2, status: 'absent' }])).status, 200, 'fresh backdated mark for unmarked student allowed');
     const range = (s, a, b) => call('staff', 'GET', `admin/attendance-range?student_id=${s}&from=${a}&to=${b}`);
@@ -253,6 +258,18 @@ async function t(name, fn) { try { await fn(); results.push('PASS ' + name); } c
     r = await call('admin', 'POST', 'admin/college', { kind: 'timetable', class_id: 1, subject_id: 1, weekday: 2, hour: 11 });
     assert.equal(r.status, 400, 'hour beyond periods 10');
     await call('admin', 'POST', 'admin/settings', { day_order_count: '6' });
+  });
+
+  await t('timetable day captions come from the real day-order mapping, not invented weekdays', async () => {
+    let r = await call('stu', 'GET', 'college/timetable');
+    assert.equal(r.status, 200); assert(r.dayDates && typeof r.dayDates === 'object', 'dayDates present');
+    const d1 = r.dayDates['1']; assert(d1, 'Day 1 has a grounded recent date');
+    const wd = new Date(d1 + 'T12:00:00Z').getUTCDay(); assert.equal(wd, 1, 'Day 1 caption date is an actual Monday (default mapping)');
+    const age = (Date.now() - new Date(d1 + 'T12:00:00Z').getTime()) / 864e5; assert(age >= -1 && age <= 7, 'Day 1 caption is within the last week');
+    const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    await db.query('INSERT INTO date_day_orders(class_id,date,day_order) VALUES(1,$1,5) ON CONFLICT(class_id,date) DO UPDATE SET day_order=5', [y]);
+    r = await call('stu', 'GET', 'college/timetable');
+    assert.equal(r.dayDates['5'], y, 'configured override date becomes the Day 5 caption');
   });
 
   results.forEach(r => console.log(r));
