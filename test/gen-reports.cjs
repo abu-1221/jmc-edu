@@ -18,6 +18,9 @@ const { init } = require('./server.cjs'); const fs = require('fs');
     await api('admin/marksheet', { subject_id: longId, assessment: a, action: 'lock', records: ids2.map((id, i) => ({ student_id: id, marks: Math.max(0, mk - i) })) }).catch(e => console.log('skip', a, e.message));
   await db.query("INSERT INTO attendance(student_id,subject_id,date,hour,status) SELECT id,$1,'2026-10-27',1,CASE WHEN (id % 3)=0 THEN 'absent' ELSE 'present' END FROM students WHERE class_id=2", [longId]);
   await db.query("INSERT INTO attendance(student_id,subject_id,date,hour,status) SELECT id,$1,'2026-10-28',2,'present' FROM students WHERE class_id=2", [longId]);
+  // long student names + enough rows to force multipage, AFTER sheet locks so lock completeness is unaffected
+  await db.query("INSERT INTO students(class_id,reg_no,roll_no,name) SELECT 2,'99SECL0'||g,'99SECL9'||g,(ARRAY['Rajalakshmi Venkatasubramanian','Krishnamurthy Ananthanarayanan','Sivagami Chandrasekaran','Muthulakshmi Ramasubbu','Dhanalakshmi Periyasamy'])[1+(g % 5)]||' '||g FROM generate_series(1,35) g");
+  await db.query("INSERT INTO attendance(student_id,subject_id,date,hour,status) SELECT id,$1,'2026-10-30',3,CASE WHEN (id % 5)=0 THEN 'absent' ELSE 'present' END FROM students WHERE class_id=2", [longId]);
   // configured subject 2 (Algorithms, class 1): save sample config with convert 75, lock component sheets, submit
   const cfg = await api('admin/subject-mark-config?subject_id=2');
   const s = cfg.config || cfg.sample;
