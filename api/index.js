@@ -106,6 +106,116 @@ async function v18(sql) {
   })().catch(e => { global._v18 = null; throw e; });
   return global._v18;
 }
+
+/* ---------- v19: Director update ---------- */
+const SAMPLE_CONFIG = { internal_total: 25, convert_to: null, components: [
+  { id: 'Internal Assessment 1', name: 'CIA-1', max: 7.5, entry_max: 75, type: 'manual' },
+  { id: 'Internal Assessment 2', name: 'CIA-2', max: 7.5, entry_max: 75, type: 'manual' },
+  { id: 'Assignment 1', name: 'Assignment-1', max: 3, type: 'manual' },
+  { id: 'Assignment 2', name: 'Assignment-2', max: 3, type: 'manual' },
+  { id: 'Attendance', name: 'Attendance', max: 3, type: 'attendance' },
+  { id: 'Library', name: 'Library', max: 1, type: 'manual' }
+] };
+async function getSettings(sql, keys) { const rows = await sql('SELECT key,value FROM app_settings WHERE key = ANY($1)', [keys]); return Object.fromEntries(rows.map(r => [r.key, r.value])); }
+async function dayOrderFor(sql, cid, date, wd) {
+  const over = await sql`SELECT day_order FROM date_day_orders WHERE class_id=${cid} AND date=${date}`;
+  if (over.length) return over[0].day_order;
+  const cfg = await getSettings(sql, ['day_order_count']);
+  const cnt = Number(cfg.day_order_count || 5) || 5;
+  const d = wd === 0 ? 7 : wd;
+  return d <= cnt ? d : null;
+}
+async function v19(sql) {
+  if (global._v19) return global._v19;
+  global._v19 = (async () => {
+    await sql`CREATE TABLE IF NOT EXISTS subject_staff (subject_id INT NOT NULL REFERENCES subjects(id) ON DELETE CASCADE, staff_user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (subject_id, staff_user_id))`;
+    await sql`INSERT INTO subject_staff(subject_id,staff_user_id) SELECT subject_id, staff_user_id FROM subject_details WHERE staff_user_id IS NOT NULL ON CONFLICT DO NOTHING`;
+    await sql`CREATE TABLE IF NOT EXISTS attendance_corrections (id SERIAL PRIMARY KEY, student_id INT NOT NULL REFERENCES students(id) ON DELETE CASCADE, date DATE NOT NULL, hour INT NOT NULL, requested_by INT NOT NULL REFERENCES users(id), reason TEXT, status TEXT NOT NULL DEFAULT 'pending', decided_by INT, decided_at TIMESTAMPTZ, applied_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), CONSTRAINT attendance_corrections_status_check CHECK (status IN ('pending','approved','denied','applied')))`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_attcorr_status ON attendance_corrections(status, created_at DESC)`;
+    await sql`CREATE TABLE IF NOT EXISTS subject_mark_config (subject_id INT PRIMARY KEY REFERENCES subjects(id) ON DELETE CASCADE, internal_total NUMERIC NOT NULL, convert_to NUMERIC, components JSONB NOT NULL, updated_by INT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+    await sql`ALTER TABLE subject_submissions ADD COLUMN IF NOT EXISTS config_snapshot JSONB`;
+    await sql`INSERT INTO app_settings(key,value) VALUES('admin_role_label','Director'),('day_order_count','6'),('periods_per_day','10'),('period_minutes','75') ON CONFLICT (key) DO NOTHING`;
+  })().catch(e => { global._v19 = null; throw e; });
+  return global._v19;
+}
+async function markConfigFor(sql, subjectId) {
+  const rows = await sql`SELECT internal_total, convert_to, components FROM subject_mark_config WHERE subject_id=${subjectId}`;
+  if (!rows.length) return null;
+  const comps = Array.isArray(rows[0].components) ? rows[0].components : [];
+  return { total: Number(rows[0].internal_total), convert_to: rows[0].convert_to !== null && rows[0].convert_to !== undefined ? Number(rows[0].convert_to) : null, components: comps };
+}
+function sheetSpec(mcfg) {
+  if (!mcfg) return { assessments: ASSESS, entryKeys: ASSESS_KEYS, core: CORE_KEYS, hasAttendance: true };
+  const manual = mcfg.components.filter(c => c.type !== 'attendance');
+  const assessments = manual.map(c => ({ key: c.id, short: c.name, max: c.entry_max || c.max, core: true, type: c.type }));
+  const entryKeys = manual.map(c => c.id);
+  return { assessments, entryKeys, core: entryKeys.slice(), hasAttendance: mcfg.components.some(c => c.type === 'attendance') };
+}
+function scoreConfigured(mcfg, mm, aa) {
+  let total = 0, complete = true, attScore = null; const per = {};
+  for (const c of mcfg.components) {
+    if (c.type === 'attendance') {
+      if (!aa || !aa.total) { complete = false; per[c.id] = null; continue; }
+      const v = (aa.present / aa.total) * c.max; per[c.id] = r2(v); total += v; attScore = r2(v);
+    } else {
+      const m = mm[c.id]; const em = c.entry_max || c.max;
+      if (!m || m.max !== em) { complete = false; per[c.id] = null; continue; }
+      const v = (m.score / em) * c.max; per[c.id] = r2(v); total += v;
+    }
+  }
+  const internal = complete ? r2(total) : null;
+  return { internal, per, total: mcfg.total, attendanceScore: attScore, converted: internal !== null && mcfg.convert_to ? r2(internal / mcfg.total * mcfg.convert_to) : null };
+}
+function scoreForSubject(mcfg, cfg, mm, aa) { return mcfg ? scoreConfigured(mcfg, mm, aa) : scoreSubject(cfg, mm, aa); }
+/* multi-page, multi-section table PDF for print-ready reports */
+function makeTablePdf(sections) {
+  const pageW = 595, pageH = 842, margin = 34, fontSize = 8, rowH = 15;
+  const contents = [];
+  for (const sec of sections) {
+    const widths = sec.widths, totalW = widths.reduce((a, b) => a + b, 0);
+    const scale = (pageW - margin * 2) / totalW;
+    const xs = []; let acc = margin;
+    widths.forEach(w => { xs.push(acc); acc += w * scale; });
+    const clip = (t, w) => { t = String(t === null || t === undefined ? '' : t); const mc = Math.max(1, Math.floor((w * scale - 3) / (fontSize * 0.48))); return t.length > mc ? t.slice(0, mc - 1) : t; };
+    let y = pageH - margin, cur = '';
+    const flush = () => { if (cur) contents.push(cur); cur = ''; };
+    const startPage = () => {
+      cur += 'BT /F1 13 Tf ' + margin + ' ' + y + ' Td (' + pdfEsc(sec.title) + ') Tj ET\n'; y -= 16;
+      if (sec.subtitle) { cur += 'BT /F1 8 Tf ' + margin + ' ' + y + ' Td (' + pdfEsc(sec.subtitle) + ') Tj ET\n'; y -= 14; }
+      y -= 6;
+      cur += '0.88 g ' + margin + ' ' + (y - rowH) + ' ' + (pageW - margin * 2) + ' ' + rowH + ' re f 0 g\n';
+      sec.head.forEach((h, ci) => { cur += 'BT /F1 ' + fontSize + ' Tf ' + (xs[ci] + 1.5) + ' ' + (y - rowH + 4) + ' Td (' + pdfEsc(clip(h, widths[ci])) + ') Tj ET\n'; });
+      y -= rowH + 2;
+      cur += '0.6 w ' + margin + ' ' + y + ' m ' + (pageW - margin) + ' ' + y + ' l S\n';
+    };
+    startPage();
+    for (const row of sec.rows) {
+      if (y < margin + rowH) { flush(); y = pageH - margin; startPage(); }
+      row.forEach((cell, ci) => { if (ci < xs.length) cur += 'BT /F1 ' + fontSize + ' Tf ' + (xs[ci] + 1.5) + ' ' + (y - rowH + 4) + ' Td (' + pdfEsc(clip(cell, widths[ci])) + ') Tj ET\n'; });
+      y -= rowH;
+    }
+    flush();
+    y -= 24;
+  }
+  const parts = []; const obj = (x) => { parts.push(x); return parts.length; };
+  const font = obj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  const pageIds = [];
+  for (const content of contents) {
+    const cont = obj('<< /Length ' + Buffer.byteLength(content) + ' >>\nstream\n' + content + 'endstream');
+    const page = obj('<< /Type /Page /Parent PAGES 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ' + font + ' 0 R >> >> /Contents ' + cont + ' 0 R >>');
+    pageIds.push(page);
+  }
+  const pages = obj('<< /Type /Pages /Kids [' + pageIds.map(i => i + ' 0 R').join(' ') + '] /Count ' + pageIds.length + ' >>');
+  for (let i = 0; i < parts.length; i++) parts[i] = parts[i].split('PAGES 0 R').join(pages + ' 0 R');
+  const cat = obj('<< /Type /Catalog /Pages ' + pages + ' 0 R >>');
+  let out = '%PDF-1.4\n'; const offs = [];
+  parts.forEach((p, i) => { offs.push(Buffer.byteLength(out)); out += (i + 1) + ' 0 obj\n' + p + '\nendobj\n'; });
+  const xref = Buffer.byteLength(out);
+  out += 'xref\n0 ' + (parts.length + 1) + '\n0000000000 65535 f \n';
+  offs.forEach(x => { out += String(x).padStart(10, '0') + ' 00000 n \n'; });
+  out += 'trailer\n<< /Size ' + (parts.length + 1) + ' /Root ' + cat + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+  return Buffer.from(out, 'binary');
+}
 function r2(x) { return Math.round(x * 100) / 100; }
 /* one place for the internal-mark maths (used by student results, staff preview, consolidated view) */
 function scoreSubject(cfg, mm, aa) {
@@ -174,16 +284,18 @@ function makeXlsx(sheets) {
 }
 const FULL_DATE = (d) => new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
 async function computeInternal(sql,sid,cid){
-  const [subs,marks,att,results,cfgRows,sheets,subm]=await Promise.all([
+  const [subs,marks,att,results,cfgRows,sheets,subm,mcfgs]=await Promise.all([
     sql`SELECT id,name,code FROM subjects WHERE class_id=${cid} ORDER BY name`,
     sql`SELECT subject_id,assessment,marks_obtained,max_marks FROM marks WHERE student_id=${sid}`,
     sql`SELECT subject_id,COUNT(*) FILTER(WHERE status='present')::int AS present,COUNT(*)::int AS total FROM attendance WHERE student_id=${sid} GROUP BY subject_id`,
     sql`SELECT subject_id,external_marks,published FROM semester_results WHERE student_id=${sid}`,
     sql`SELECT key,value FROM app_settings WHERE key IN ('cia_weight','assignment_weight','attendance_weight','library_weight','cia_raw_max','cia_pass','internal_pass','external_pass','external_max')`,
     sql`SELECT subject_id,assessment,status FROM mark_sheets WHERE subject_id IN (SELECT id FROM subjects WHERE class_id=${cid})`,
-    sql`SELECT subject_id,status,att_snapshot FROM subject_submissions WHERE subject_id IN (SELECT id FROM subjects WHERE class_id=${cid})`
+    sql`SELECT subject_id,status,att_snapshot,config_snapshot FROM subject_submissions WHERE subject_id IN (SELECT id FROM subjects WHERE class_id=${cid})`,
+    sql`SELECT subject_id,internal_total,convert_to,components FROM subject_mark_config WHERE subject_id IN (SELECT id FROM subjects WHERE class_id=${cid})`
   ]);
   const cfg=Object.fromEntries(cfgRows.map(r=>[r.key,Number(r.value)]));
+  const cfgMap=Object.fromEntries(mcfgs.map(r=>[r.subject_id,{total:Number(r.internal_total),convert_to:r.convert_to!=null?Number(r.convert_to):null,components:Array.isArray(r.components)?r.components:[]}]));
   const bySub=subs.map(s=>{
     /* a student only sees marks from sheets staff have saved and locked */
     const visible=new Set(sheets.filter(x=>x.subject_id===s.id&&(x.status==='locked'||x.status==='unlocked')).map(x=>x.assessment));
@@ -193,34 +305,40 @@ async function computeInternal(sql,sid,cid){
     let aa=att.find(a=>a.subject_id===s.id)||{present:0,total:0};
     if(submitted&&sm.att_snapshot&&sm.att_snapshot[String(sid)])aa=sm.att_snapshot[String(sid)];
     const rr=results.find(r=>r.subject_id===s.id);
-    const sc=scoreSubject(cfg,mm,aa);
+    const mcfg=(submitted&&sm.config_snapshot)?sm.config_snapshot:(cfgMap[s.id]||null);
+    const sc=scoreForSubject(mcfg,cfg,mm,aa);
     /* final result is generated only after staff submit the subject */
     const attendanceScore=submitted?sc.attendanceScore:null;
     const internal=submitted?sc.internal:null;
     const external=rr&&rr.published&&rr.external_marks!==null?Number(rr.external_marks):null;
     return {...s,marks:mm,attendance:aa,ciaScore:sc.ciaScore,ciaPass1:sc.ciaPass1,ciaPass2:sc.ciaPass2,assignmentScore:sc.assignmentScore,attendanceScore,libraryScore:sc.libraryScore,internal,external,submitted,
       combined:internal===null||external===null?null:Math.round((internal+external)*100)/100,
-      pass:internal===null||external===null?null:internal>=cfg.internal_pass&&external>=cfg.external_pass};
+      converted:submitted?(sc.converted??null):null,
+      pass:mcfg?null:(internal===null||external===null?null:internal>=cfg.internal_pass&&external>=cfg.external_pass),mark_config:mcfg?{total:mcfg.total,convert_to:mcfg.convert_to??null,components:mcfg.components,per:sc.per||null}:null};
   });return {subjects:bySub,settings:cfg};
 }
 
 async function buildConsolidated(sql, cid) {
-  const [cls, subjects, students, marks, att, shRows, subm] = await Promise.all([
+  const [cls, subjects, students, marks, att, shRows, subm, mcfgs] = await Promise.all([
     sql`SELECT c.id,c.name,c.semester,d.name AS department FROM classes c LEFT JOIN departments d ON d.id=c.department_id WHERE c.id=${cid}`,
     sql`SELECT id,name,code FROM subjects WHERE class_id=${cid} ORDER BY name`,
     sql`SELECT id,name,reg_no,roll_no FROM students WHERE class_id=${cid} ORDER BY roll_no NULLS LAST,name`,
     sql`SELECT m.student_id,m.subject_id,m.assessment,m.marks_obtained,m.max_marks FROM marks m JOIN subjects sb ON sb.id=m.subject_id WHERE sb.class_id=${cid}`,
     sql`SELECT a.student_id,a.subject_id,COUNT(*) FILTER (WHERE a.status='present')::int AS present,COUNT(*)::int AS total FROM attendance a JOIN subjects sb ON sb.id=a.subject_id WHERE sb.class_id=${cid} GROUP BY a.student_id,a.subject_id`,
     sql`SELECT ms.subject_id,ms.assessment,ms.status,ms.request_reason FROM mark_sheets ms JOIN subjects sb ON sb.id=ms.subject_id WHERE sb.class_id=${cid}`,
-    sql`SELECT ss.subject_id,ss.status,ss.submitted_at,ss.att_snapshot FROM subject_submissions ss JOIN subjects sb ON sb.id=ss.subject_id WHERE sb.class_id=${cid}`
+    sql`SELECT ss.subject_id,ss.status,ss.submitted_at,ss.att_snapshot,ss.config_snapshot FROM subject_submissions ss JOIN subjects sb ON sb.id=ss.subject_id WHERE sb.class_id=${cid}`,
+    sql`SELECT subject_id,internal_total,convert_to,components FROM subject_mark_config WHERE subject_id IN (SELECT id FROM subjects WHERE class_id=${cid})`
   ]);
   if (!cls.length) return null;
   const cfgRows = await sql`SELECT key,value FROM app_settings WHERE key IN ('cia_weight','assignment_weight','attendance_weight','library_weight','cia_raw_max','cia_pass','internal_pass','external_pass','external_max')`;
   const cfg = Object.fromEntries(cfgRows.map(r => [r.key, Number(r.value)]));
+  const cfgMap = Object.fromEntries(mcfgs.map(r => [r.subject_id, { total: Number(r.internal_total), convert_to: r.convert_to != null ? Number(r.convert_to) : null, components: Array.isArray(r.components) ? r.components : [] }]));
   const subjOut = subjects.map(s => {
-    const sheets = {}; ASSESS_KEYS.forEach(k => { const r = shRows.find(x => x.subject_id === s.id && x.assessment === k); sheets[k] = r ? { status: r.status, requested: !!r.request_reason } : { status: 'open', requested: false }; });
+    const mcfg = cfgMap[s.id] || null;
+    const spec = sheetSpec(mcfg);
+    const sheets = {}; spec.assessments.forEach(a => { if (a.type === 'attendance') return; const r = shRows.find(x => x.subject_id === s.id && x.assessment === a.key); sheets[a.key] = r ? { status: r.status, requested: !!r.request_reason } : { status: 'open', requested: false }; });
     const sm = subm.find(x => x.subject_id === s.id);
-    return { ...s, sheets, submitted: !!(sm && sm.status === 'submitted'), submitted_at: sm ? sm.submitted_at : null };
+    return { ...s, sheets, components: mcfg ? mcfg.components : null, internal_total: mcfg ? mcfg.total : null, submitted: !!(sm && sm.status === 'submitted'), submitted_at: sm ? sm.submitted_at : null };
   });
   const stuOut = students.map(st => {
     const per = {}; let pr = 0, tt = 0;
@@ -231,7 +349,9 @@ async function buildConsolidated(sql, cid) {
       let aa = att.find(a => a.student_id === st.id && a.subject_id === s.id) || { present: 0, total: 0 };
       const live = aa;
       if (s.submitted && sm && sm.att_snapshot && sm.att_snapshot[String(st.id)]) aa = sm.att_snapshot[String(st.id)];
-      const sc = scoreSubject(cfg, mm, aa);
+        const smm = subm.find(x => x.subject_id === s.id);
+        const mcfgS = (smm && smm.status === 'submitted' && smm.config_snapshot) ? smm.config_snapshot : (cfgMap[s.id] || null);
+        const sc = scoreForSubject(mcfgS, cfg, mm, aa);
       pr += live.present; tt += live.total;
       per[s.id] = { marks: raw, att: { present: aa.present, total: aa.total }, internal: sc.internal, final: s.submitted ? sc.internal : null };
     });
@@ -346,14 +466,16 @@ module.exports = async (req, res) => {
 
     /* ----- public: college identity / branding (no login needed) ----- */
     if (route === 'public/branding' && req.method === 'GET') {
-      const rows = await sql`SELECT key,value FROM app_settings WHERE key IN ('app_name','college_name','college_tagline','college_place')`;
+      const rows = await sql`SELECT key,value FROM app_settings WHERE key IN ('app_name','college_name','college_tagline','college_place','admin_role_label','day_order_count','periods_per_day','period_minutes')`;
       const m = Object.fromEntries(rows.map(r => [r.key, r.value]));
       res.setHeader('Cache-Control', 'public, max-age=60');
       return json(res, 200, {
         app_name: m.app_name || 'JMC EDU',
         college_name: m.college_name || 'Jamal Mohamed College',
         college_tagline: m.college_tagline !== undefined ? m.college_tagline : '(Autonomous)',
-        college_place: m.college_place || 'Tiruchirappalli'
+        college_place: m.college_place || 'Tiruchirappalli',
+        admin_role_label: m.admin_role_label || 'Director',
+        timetable: { day_orders: Number(m.day_order_count || 5), periods: Number(m.periods_per_day || 4), period_minutes: Number(m.period_minutes || 75) }
       });
     }
 
@@ -372,6 +494,7 @@ module.exports = async (req, res) => {
       } catch (e) { /* on lookup failure keep token values unchanged */ }
     }
     await v18(sql);
+    await v19(sql);
     const rank = RANK[me.role] === undefined ? -1 : RANK[me.role];
     let myDept = null;
     if (rank >= 1) { try { const dp = await sql`SELECT department_id FROM staff_profiles WHERE user_id=${me.uid}`; myDept = dp.length && dp[0].department_id ? Number(dp[0].department_id) : null; } catch (e) { myDept = null; } }
@@ -436,9 +559,11 @@ module.exports = async (req, res) => {
       const cid = me.role === 'student' ? me.cid : Number(q.class_id);
       if (!cid) return json(res,400,{error:'Choose a class'});
       const [periods,days] = await Promise.all([
-        sql`SELECT t.weekday,t.hour,s.id AS subject_id,s.name AS subject,s.code,d.syllabus,u.name AS staff,p.title AS staff_title,p.photo_url
-          FROM timetable t JOIN subjects s ON s.id=t.subject_id LEFT JOIN subject_details d ON d.subject_id=s.id
-          LEFT JOIN users u ON u.id=d.staff_user_id LEFT JOIN staff_profiles p ON p.user_id=u.id WHERE t.class_id=${cid} ORDER BY t.weekday,t.hour`,
+        sql`SELECT t.weekday,t.hour,s.id AS subject_id,s.name AS subject,s.code,d.syllabus,
+          (SELECT string_agg(u.name, ', ') FROM subject_staff ss JOIN users u ON u.id=ss.staff_user_id WHERE ss.subject_id=s.id) AS staff,
+          (SELECT string_agg(COALESCE(p.title,''), ', ') FROM subject_staff ss JOIN users u ON u.id=ss.staff_user_id LEFT JOIN staff_profiles p ON p.user_id=u.id WHERE ss.subject_id=s.id) AS staff_title,
+          (SELECT string_agg(COALESCE(p.photo_url,''), ', ') FROM subject_staff ss JOIN users u ON u.id=ss.staff_user_id LEFT JOIN staff_profiles p ON p.user_id=u.id WHERE ss.subject_id=s.id) AS photo_url
+          FROM timetable t JOIN subjects s ON s.id=t.subject_id LEFT JOIN subject_details d ON d.subject_id=s.id WHERE t.class_id=${cid} ORDER BY t.weekday,t.hour`,
         sql`SELECT date::text AS date,day_order FROM date_day_orders WHERE class_id=${cid} ORDER BY date DESC LIMIT 60`
       ]);
       return json(res,200,{periods,dayOrders:days});
@@ -468,8 +593,8 @@ module.exports = async (req, res) => {
       const cid = me.role === 'student' ? me.cid : Number(q.class_id);
       if (!cid) return json(res,400,{error:'Choose a class'});
       const staff=await sql`SELECT s.id AS subject_id,s.name AS subject,s.code,d.syllabus,u.id AS staff_id,u.name AS staff,p.title AS staff_title,p.photo_url
-        FROM subjects s LEFT JOIN subject_details d ON d.subject_id=s.id LEFT JOIN users u ON u.id=d.staff_user_id
-        LEFT JOIN staff_profiles p ON p.user_id=u.id WHERE s.class_id=${cid} ORDER BY s.name`;
+        FROM subjects s LEFT JOIN subject_details d ON d.subject_id=s.id LEFT JOIN subject_staff ss ON ss.subject_id=s.id LEFT JOIN users u ON u.id=ss.staff_user_id
+        LEFT JOIN staff_profiles p ON p.user_id=u.id WHERE s.class_id=${cid} ORDER BY s.name,u.name`;
       const files=await sql`SELECT a.id,a.subject_id,a.filename,a.mime,a.title FROM college_attachments a JOIN subjects s ON s.id=a.subject_id WHERE a.kind='syllabus' AND s.class_id=${cid} ORDER BY a.id DESC LIMIT 100`;
       return json(res,200,{staff,files});
     }
@@ -477,16 +602,15 @@ module.exports = async (req, res) => {
       const rows=await sql`SELECT a.date::text AS date,a.hour,a.status,a.reason,s.name AS subject,s.code,u.name AS marked_by,
           teacher.name AS scheduled_staff
         FROM attendance a JOIN subjects s ON s.id=a.subject_id LEFT JOIN users u ON u.id=a.marked_by
-        LEFT JOIN subject_details d ON d.subject_id=s.id LEFT JOIN users teacher ON teacher.id=d.staff_user_id
+        LEFT JOIN LATERAL (SELECT string_agg(u2.name, ', ') AS name FROM subject_staff ss JOIN users u2 ON u2.id=ss.staff_user_id WHERE ss.subject_id=s.id) teacher ON true
         WHERE a.student_id=${me.sid} ORDER BY a.date DESC,a.hour LIMIT 1000`;
       return json(res,200,{history:rows});
     }
     if (route === 'student/absences' && req.method === 'GET' && me.role === 'student') {
       const rows=await sql`SELECT a.date::text AS date,a.hour,a.status,a.reason,s.name AS subject,s.code,u.name AS marked_by,
-          teacher.name AS scheduled_staff,p.title AS staff_title
+          teacher.name AS scheduled_staff
         FROM attendance a JOIN subjects s ON s.id=a.subject_id LEFT JOIN users u ON u.id=a.marked_by
-        LEFT JOIN subject_details d ON d.subject_id=s.id LEFT JOIN users teacher ON teacher.id=d.staff_user_id
-        LEFT JOIN staff_profiles p ON p.user_id=teacher.id
+        LEFT JOIN LATERAL (SELECT string_agg(u2.name, ', ') AS name FROM subject_staff ss JOIN users u2 ON u2.id=ss.staff_user_id WHERE ss.subject_id=s.id) teacher ON true
         WHERE a.student_id=${me.sid} AND a.status='absent' ORDER BY a.date DESC,a.hour DESC LIMIT 200`;
       return json(res,200,{absences:rows});
     }
@@ -536,21 +660,23 @@ module.exports = async (req, res) => {
       if((kind==='day_order'||kind==='timetable'||kind==='calendar')&&cid&&!(await inMyDept(cid)))return json(res,403,{error:'Outside your department'});
       if(kind==='subject'&&sid){const sc=await sql`SELECT class_id FROM subjects WHERE id=${sid}`;if(sc.length&&!(await inMyDept(sc[0].class_id)))return json(res,403,{error:'Outside your department'});}
       if(kind==='day_order'){
-        if(!cid||!/^\d{4}-\d{2}-\d{2}$/.test(b.date||'')||!Number.isInteger(Number(b.day_order))||Number(b.day_order)<1||Number(b.day_order)>6)return json(res,400,{error:'Invalid class, date or day order'});
+        const cfgDO=await getSettings(sql,['day_order_count']);const maxDO=Number(cfgDO.day_order_count||5)||5;
+        if(!cid||!/^\d{4}-\d{2}-\d{2}$/.test(b.date||'')||!Number.isInteger(Number(b.day_order))||Number(b.day_order)<1||Number(b.day_order)>maxDO)return json(res,400,{error:'Invalid class, date or day order (1-'+maxDO+')'});
         await sql`INSERT INTO date_day_orders(class_id,date,day_order) VALUES(${cid},${b.date},${Number(b.day_order)}) ON CONFLICT(class_id,date) DO UPDATE SET day_order=EXCLUDED.day_order`;
       }else if(kind==='timetable'){
         const weekday=Number(b.weekday),hour=Number(b.hour);
-        if(!cid||!sid||weekday<1||weekday>7||hour<1||hour>10)return json(res,400,{error:'Invalid timetable slot'});
+        const cfgTT=await getSettings(sql,['day_order_count','periods_per_day']);const maxW=Number(cfgTT.day_order_count||5)||5,maxH=Number(cfgTT.periods_per_day||4)||4;
+        if(!cid||!sid||weekday<1||weekday>maxW||hour<1||hour>maxH)return json(res,400,{error:'Invalid timetable slot (day 1-'+maxW+', hour 1-'+maxH+')'});
         const subj=await sql`SELECT id FROM subjects WHERE id=${sid} AND class_id=${cid}`;if(!subj.length)return json(res,400,{error:'Subject not in class'});
-        const teach=await sql`SELECT staff_user_id FROM subject_details WHERE subject_id=${sid}`;
-        if(teach.length&&teach[0].staff_user_id){const clash=await sql`SELECT c.name AS class_name,t.hour FROM timetable t JOIN subjects s2 ON s2.id=t.subject_id JOIN subject_details d2 ON d2.subject_id=s2.id JOIN classes c ON c.id=t.class_id WHERE d2.staff_user_id=${teach[0].staff_user_id} AND t.weekday=${weekday} AND t.hour=${hour} AND NOT (t.class_id=${cid} AND t.weekday=${weekday} AND t.hour=${hour})`;if(clash.length)return json(res,409,{error:'Clash: this staff already takes '+clash[0].class_name+' at Day '+weekday+' Hour '+clash[0].hour});}
+        const teach=await sql`SELECT staff_user_id FROM subject_staff WHERE subject_id=${sid}`;if(teach.length){const clash=await sql`SELECT u.name AS staff_name,c.name AS class_name,t.hour FROM timetable t JOIN subjects s2 ON s2.id=t.subject_id JOIN subject_staff d2 ON d2.subject_id=s2.id JOIN users u ON u.id=d2.staff_user_id JOIN classes c ON c.id=t.class_id WHERE d2.staff_user_id = ANY(${teach.map(t=>t.staff_user_id)}) AND t.weekday=${weekday} AND t.hour=${hour} AND NOT (t.class_id=${cid} AND t.weekday=${weekday} AND t.hour=${hour}) LIMIT 1`;if(clash.length)return json(res,409,{error:'Clash: '+clash[0].staff_name+' already takes '+clash[0].class_name+' at Day '+weekday+' Hour '+clash[0].hour});}
         await sql`INSERT INTO timetable(class_id,weekday,hour,subject_id) VALUES(${cid},${weekday},${hour},${sid}) ON CONFLICT(class_id,weekday,hour) DO UPDATE SET subject_id=EXCLUDED.subject_id`;
       }else if(kind==='subject'){
         if(!sid)return json(res,400,{error:'Subject required'});
         const belongs=await sql`SELECT id FROM subjects WHERE id=${sid}`;if(!belongs.length)return json(res,404,{error:'Subject not found'});
         const staffId=b.staff_user_id?Number(b.staff_user_id):null;
         if(staffId){const staff=await sql`SELECT id FROM users WHERE id=${staffId} AND role IN ('staff','admin','incharge')`;if(!staff.length)return json(res,400,{error:'Staff member not found'});}
-        await sql`INSERT INTO subject_details(subject_id,staff_user_id,syllabus) VALUES(${sid},${staffId},${String(b.syllabus||'').slice(0,10000)}) ON CONFLICT(subject_id) DO UPDATE SET staff_user_id=EXCLUDED.staff_user_id,syllabus=EXCLUDED.syllabus`;
+        await sql`INSERT INTO subject_details(subject_id,staff_user_id,syllabus) VALUES(${sid},${staffId},${String(b.syllabus||'').slice(0,10000)}) ON CONFLICT(subject_id) DO UPDATE SET syllabus=EXCLUDED.syllabus`;
+        if(staffId)await sql`INSERT INTO subject_staff(subject_id,staff_user_id) VALUES(${sid},${staffId}) ON CONFLICT DO NOTHING`;
       }else if(kind==='calendar'){
         if(!cid||!/^\d{4}-\d{2}-\d{2}$/.test(b.date||'')||!String(b.title||'').trim())return json(res,400,{error:'Invalid calendar entry'});
         await sql`INSERT INTO calendar_items(class_id,date,title,details) VALUES(${cid},${b.date},${String(b.title).slice(0,160)},${String(b.details||'').slice(0,2000)})`;
@@ -604,7 +730,8 @@ module.exports = async (req, res) => {
       const cid = me.role === 'student' ? me.cid : parseInt(q.class_id || '0');
       if (!cid) return json(res, 400, { error: 'class_id required' });
       const rows = await sql`
-        SELECT t.weekday, t.hour, s.id AS subject_id, s.name, s.code, s.is_elective
+        SELECT t.weekday, t.hour, s.id AS subject_id, s.name, s.code, s.is_elective,
+          (SELECT string_agg(u.name, ', ') FROM subject_staff ss JOIN users u ON u.id=ss.staff_user_id WHERE ss.subject_id=s.id) AS staff
         FROM timetable t JOIN subjects s ON s.id = t.subject_id
         WHERE t.class_id = ${cid} ORDER BY t.weekday, t.hour`;
       return json(res, 200, { timetable: rows });
@@ -635,8 +762,7 @@ module.exports = async (req, res) => {
         att.forEach((r) => { total += r.n; if (r.status === 'present') present = r.n; });
         const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
         const weekday = new Date(today + 'T12:00:00Z').getUTCDay();
-        const over = await sql`SELECT day_order FROM date_day_orders WHERE class_id=${st[0].class_id} AND date=${today}`;
-        const dayOrder=over.length?over[0].day_order:(weekday===0?7:weekday);
+        const dayOrder = await dayOrderFor(sql, st[0].class_id, today, weekday);
         const todayRows = await sql`
           SELECT t.hour, s.name AS subject, s.code, s.is_elective, a.status
           FROM timetable t JOIN subjects s ON s.id = t.subject_id
@@ -653,8 +779,7 @@ module.exports = async (req, res) => {
       if (route === 'student/attendance') {
         const date = /^\d{4}-\d{2}-\d{2}$/.test(q.date || '') ? q.date : new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
         const wd = new Date(date + 'T12:00:00Z').getUTCDay();
-        const override = await sql`SELECT day_order FROM date_day_orders WHERE class_id = ${me.cid} AND date = ${date}`;
-        const dayOrder = override.length ? override[0].day_order : (wd === 0 ? 7 : wd);
+        const dayOrder = await dayOrderFor(sql, me.cid, date, wd);
         const st = await sql`SELECT class_id FROM students WHERE id = ${me.sid}`;
         if (!st.length) return json(res, 404, { error: 'Student not found' });
         const rows = await sql`
@@ -817,7 +942,7 @@ module.exports = async (req, res) => {
         if(req.method==='GET'){const rows=await sql`SELECT key,value FROM app_settings ORDER BY key`;return json(res,200,{settings:Object.fromEntries(rows.map(r=>[r.key,r.value]))});}
         if(req.method==='POST'){
           const b=await readBody(req);
-          const allowed=['cia_weight','assignment_weight','attendance_weight','library_weight','cia_raw_max','cia_pass','internal_pass','external_pass','external_max','upi_id','payee_name','exam_fee_note','principal_name','vice_principal_name','college_calendar_info','app_name','college_name','college_tagline','college_place'];
+          const allowed=['cia_weight','assignment_weight','attendance_weight','library_weight','cia_raw_max','cia_pass','internal_pass','external_pass','external_max','upi_id','payee_name','exam_fee_note','principal_name','vice_principal_name','college_calendar_info','app_name','college_name','college_tagline','college_place','admin_role_label','day_order_count','periods_per_day','period_minutes','attendance_continuation_below','attendance_redo_below'];
           const entries=Object.entries(b).filter(([k])=>allowed.includes(k));
           if(!entries.length)return json(res,400,{error:'No settings provided'});
           const merged=Object.fromEntries((await sql`SELECT key,value FROM app_settings`).map(r=>[r.key,r.value]));
@@ -825,10 +950,17 @@ module.exports = async (req, res) => {
             const str=String(v).trim(); if(str.length>300)return json(res,400,{error:'Value too long: '+k});
             if(k==='upi_id'&&str&&!/^[\w.\-]{2,80}@[\w.\-]{2,80}$/.test(str))return json(res,400,{error:'Invalid UPI ID'});
             if(['cia_weight','assignment_weight','attendance_weight','library_weight','cia_raw_max','cia_pass','internal_pass','external_pass','external_max'].includes(k)&&(!/^\d{1,2}(\.\d{1,2})?$/.test(str)||Number(str)>75))return json(res,400,{error:'Invalid mark setting: '+k});
+            if(k==='admin_role_label'&&(str.length<2||str.length>40))return json(res,400,{error:'Role label must be 2-40 characters'});
+            if(k==='day_order_count'&&(!/^\d$/.test(str)||Number(str)<1||Number(str)>7))return json(res,400,{error:'Day orders must be 1 to 7'});
+            if(k==='periods_per_day'&&(!/^\d{1,2}$/.test(str)||Number(str)<1||Number(str)>10))return json(res,400,{error:'Periods per day must be 1 to 10'});
+            if(k==='period_minutes'&&(!/^\d{2,3}$/.test(str)||Number(str)<15||Number(str)>240))return json(res,400,{error:'Period length must be 15 to 240 minutes'});
+            if((k==='attendance_continuation_below'||k==='attendance_redo_below')&&str&&(!/^\d{1,3}(\.\d{1,2})?$/.test(str)||Number(str)>100))return json(res,400,{error:'Invalid attendance threshold'});
             merged[k]=str;
           }
           if(Math.abs(Number(merged.cia_weight)+Number(merged.assignment_weight)+Number(merged.attendance_weight)+Number(merged.library_weight)-25)>0.001)return json(res,400,{error:'Internal component weights must total 25'});
           if(Number(merged.cia_raw_max)<=0||Number(merged.cia_pass)>Number(merged.cia_raw_max)||Number(merged.internal_pass)>25||Number(merged.external_pass)>Number(merged.external_max))return json(res,400,{error:'Pass marks exceed their maximum'});
+          const cbV=merged.attendance_continuation_below?Number(merged.attendance_continuation_below):null, rbV=merged.attendance_redo_below?Number(merged.attendance_redo_below):null;
+          if(cbV!==null&&rbV!==null&&rbV>=cbV)return json(res,400,{error:'Redo threshold must be lower than the continuation threshold'});
           for(const [k,v] of entries)await sql`INSERT INTO app_settings(key,value) VALUES(${k},${merged[k]}) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value`;
           return json(res,200,{ok:true,settings:merged});
         }
@@ -880,16 +1012,25 @@ module.exports = async (req, res) => {
         await v16(sql);
         if (!(await inMyDept(cid))) return json(res, 403, { error: 'Outside your department' });
         const wd = new Date(date + 'T12:00:00Z').getUTCDay();
-        const dayRow = await sql`SELECT day_order FROM date_day_orders WHERE class_id=${Number(req.method==='POST' ? b.class_id : q.class_id)} AND date=${date}`;
-        const dayOrder=dayRow.length?dayRow[0].day_order:(wd===0?7:wd);
+        const dayOrder = await dayOrderFor(sql, cid, date, wd);
         const tt = await sql`
           SELECT s.id, s.name, s.code, s.is_elective FROM timetable t JOIN subjects s ON s.id = t.subject_id
           WHERE t.class_id = ${cid} AND t.weekday = ${dayOrder} AND t.hour = ${hour}`;
+        if (me.role === 'staff' && tt[0]) { const mine = await sql`SELECT 1 FROM subject_staff WHERE subject_id=${tt[0].id} AND staff_user_id=${me.uid}`; if (!mine.length) return json(res, 403, { error: 'You are not allotted to this subject' }); }
         const students = await sql`
           SELECT s.id, s.name, s.reg_no, s.roll_no, a.status, a.reason, a.marked_at
           FROM students s
           LEFT JOIN attendance a ON a.student_id = s.id AND a.date = ${date} AND a.hour = ${hour}
           WHERE s.class_id = ${cid} ORDER BY s.roll_no NULLS LAST, s.name`;
+        const ids = students.map(s => s.id);
+        const attMap = {}, markMap = {};
+        if (tt[0] && ids.length) {
+          const attRows = await sql('SELECT student_id, COUNT(*) FILTER (WHERE status=\'present\')::int AS present, COUNT(*)::int AS total FROM attendance WHERE subject_id=$1 AND student_id = ANY($2) GROUP BY student_id', [tt[0].id, ids]);
+          attRows.forEach(r => { attMap[r.student_id] = { present: r.present, total: r.total, pct: r.total ? Math.round(r.present / r.total * 1000) / 10 : null }; });
+          const markRows = await sql('SELECT student_id, assessment, marks_obtained FROM marks WHERE subject_id=$1 AND student_id = ANY($2)', [tt[0].id, ids]);
+          markRows.forEach(r => { (markMap[r.student_id] = markMap[r.student_id] || {})[r.assessment] = Number(r.marks_obtained); });
+        }
+        students.forEach(s => { s.att = attMap[s.id] || { present: 0, total: 0, pct: null }; s.marks = markMap[s.id] || {}; });
         return json(res, 200, { date, hour, weekday: wd, dayOrder, subject: tt[0] || null, students });
       }
 
@@ -900,12 +1041,18 @@ module.exports = async (req, res) => {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !hour || !Array.isArray(b.records))
           return json(res, 400, { error: 'date, hour and records required' });
         const wd = new Date(date + 'T12:00:00Z').getUTCDay();
-        const dayRow = await dbRetry(() => sql`SELECT day_order FROM date_day_orders WHERE class_id=${Number(req.method==='POST' ? b.class_id : q.class_id)} AND date=${date}`);
-        const dayOrder=dayRow.length?dayRow[0].day_order:(wd===0?7:wd);
+        const dayOrder = await dbRetry(() => dayOrderFor(sql, Number(b.class_id || '0'), date, wd));
         const tt = await dbRetry(() => sql`SELECT subject_id, class_id FROM timetable WHERE weekday = ${dayOrder} AND hour = ${hour} AND class_id = ${parseInt(b.class_id || '0')}`);
         if (!tt.length) return json(res, 400, { error: 'No subject scheduled for this class, day and hour' });
         if (!(await inMyDept(tt[0].class_id))) return json(res, 403, { error: 'Outside your department' });
         const subjectId = tt[0].subject_id;
+        if (me.role === 'staff') {
+          const mine = await dbRetry(() => sql`SELECT 1 FROM subject_staff WHERE subject_id=${subjectId} AND staff_user_id=${me.uid}`);
+          if (!mine.length) return json(res, 403, { error: 'You are not allotted to this subject' });
+          const sidList = (Array.isArray(b.records) ? b.records : []).map(r => Number(r.student_id)).filter(Number.isFinite);
+          const existing = sidList.length ? await sql('SELECT 1 FROM attendance WHERE date=$1 AND hour=$2 AND student_id = ANY($3) LIMIT 1', [date, hour, sidList]) : [];
+          if (existing.length) return json(res, 403, { error: 'Already marked. To change it, send a correction request - the Director approves it first.' });
+        }
         const normR = b.records.map(r => {
           const st0 = String(r.status || 'present');
           return { sid: Number(r.student_id), status: ['absent','od','leave','holiday'].includes(st0) ? st0 : 'present', reason: String(r.reason || '').slice(0, 300) || null };
@@ -1067,7 +1214,7 @@ module.exports = async (req, res) => {
       const loadSubject = async (id) => { const r = await sql`SELECT s.id,s.name,s.code,s.class_id,c.name AS class_name FROM subjects s JOIN classes c ON c.id=s.class_id WHERE s.id=${id}`; return r[0] || null; };
       const logSheet = (subject_id, assessment, action, note) => sql`INSERT INTO mark_sheet_log(subject_id,assessment,action,by_user,note) VALUES(${subject_id},${assessment},${action},${me.uid},${note || null})`;
       const loadCfg = async () => { const rows = await sql`SELECT key,value FROM app_settings WHERE key IN ('cia_weight','assignment_weight','attendance_weight','library_weight','cia_raw_max','cia_pass','internal_pass','external_pass','external_max')`; return Object.fromEntries(rows.map(r => [r.key, Number(r.value)])); };
-      const sheetMap = (rows) => { const out = {}; ASSESS_KEYS.forEach(k => { out[k] = { status: 'open', max: ASSESS.find(a => a.key === k).max, locked_at: null, locked_by: null, granted_at: null, request: null }; }); rows.forEach(r => { if (!out[r.assessment]) return; out[r.assessment] = { status: r.status, max: r.max_marks || out[r.assessment].max, locked_at: r.locked_at, locked_by: r.locked_by_name || null, granted_at: r.granted_at, request: r.request_reason ? { reason: r.request_reason, by: r.requested_by_name || null, at: r.requested_at } : null }; }); return out; };
+      const sheetMap = (rows, spec) => { const out = {}; (spec ? spec.assessments : ASSESS).forEach(a => { if (a.type === 'attendance') return; out[a.key] = { status: 'open', max: a.max, locked_at: null, locked_by: null, granted_at: null, request: null }; }); rows.forEach(r => { if (!out[r.assessment]) return; out[r.assessment] = { status: r.status, max: r.max_marks || out[r.assessment].max, locked_at: r.locked_at, locked_by: r.locked_by_name || null, granted_at: r.granted_at, request: r.request_reason ? { reason: r.request_reason, by: r.requested_by_name || null, at: r.requested_at } : null }; }); return out; };
       const sheetRows = (subjectId) => sql`SELECT ms.*, u1.name AS locked_by_name, u2.name AS requested_by_name FROM mark_sheets ms LEFT JOIN users u1 ON u1.id=ms.locked_by LEFT JOIN users u2 ON u2.id=ms.requested_by WHERE ms.subject_id=${subjectId}`;
 
       if (route === 'admin/marksheet' && req.method === 'GET') {
@@ -1076,6 +1223,8 @@ module.exports = async (req, res) => {
         const sub = await loadSubject(subjectId);
         if (!sub) return json(res, 404, { error: 'Subject not found' });
         if (!(await inMyDept(sub.class_id))) return json(res, 403, { error: 'Outside your department' });
+        const mcfg = await markConfigFor(sql, subjectId);
+        const spec = sheetSpec(mcfg);
         const [students, marks, att, shRows, sm, cfg] = await Promise.all([
           sql`SELECT id AS student_id, name, reg_no, roll_no FROM students WHERE class_id=${sub.class_id} ORDER BY roll_no NULLS LAST, name`,
           sql`SELECT student_id, assessment, marks_obtained, max_marks FROM marks WHERE subject_id=${subjectId}`,
@@ -1084,31 +1233,38 @@ module.exports = async (req, res) => {
           sql`SELECT ss.status, ss.submitted_at, ss.note, u.name AS submitted_by FROM subject_submissions ss LEFT JOIN users u ON u.id=ss.submitted_by WHERE ss.subject_id=${subjectId}`,
           loadCfg()
         ]);
-        const sheets = sheetMap(shRows);
+        const sheets = sheetMap(shRows, spec);
+        const specMax = {}; if (mcfg) mcfg.components.forEach(c => { if (c.type !== 'attendance') specMax[c.id] = c.entry_max || c.max; });
         const rows = students.map(st => {
-          const mm = {}; marks.filter(m => m.student_id === st.student_id).forEach(m => { mm[m.assessment] = { score: Number(m.marks_obtained), max: m.max_marks }; });
+          const mm = {}; marks.filter(m => m.student_id === st.student_id).forEach(m => { if (mcfg && (specMax[m.assessment] === undefined || m.max_marks !== specMax[m.assessment])) return; mm[m.assessment] = { score: Number(m.marks_obtained), max: m.max_marks }; });
           const aa = att.find(a => a.student_id === st.student_id) || { present: 0, total: 0 };
-          const sc = scoreSubject(cfg, mm, aa);
-          return { ...st, marks: Object.fromEntries(Object.entries(mm).map(([k, v]) => [k, v.score])), att: aa, internal: sc.internal, attendanceScore: sc.attendanceScore };
+          const sc = scoreForSubject(mcfg, cfg, mm, aa);
+          const attComp = mcfg ? mcfg.components.find(c => c.type === 'attendance') : null;
+          return { ...st, marks: Object.fromEntries(Object.entries(mm).map(([k, v]) => [k, v.score])), att: aa, internal: sc.internal, attendanceScore: mcfg ? (attComp && sc.per ? sc.per[attComp.id] : null) : sc.attendanceScore };
         });
-        const coreLocked = CORE_KEYS.filter(k => sheets[k].status !== 'locked');
-        const missing = CORE_KEYS.filter(k => rows.some(r => r.marks[k] === undefined));
-        const noAttendance = rows.filter(r => !r.att.total).length;
+        const coreLocked = spec.core.filter(k => !sheets[k] || sheets[k].status !== 'locked');
+        const missing = spec.core.filter(k => rows.some(r => r.marks[k] === undefined));
+        const noAttendance = spec.hasAttendance ? rows.filter(r => !r.att.total).length : 0;
         const submission = sm[0] ? { status: sm[0].status, at: sm[0].submitted_at, by: sm[0].submitted_by, note: sm[0].note } : { status: 'open', at: null, by: null, note: null };
-        return json(res, 200, { subject: sub, assessments: ASSESS, students: rows, sheets, submission, cfg,
+        return json(res, 200, { subject: sub, assessments: spec.assessments, mark_config: mcfg, students: rows, sheets, submission, cfg,
           readiness: { ready: !coreLocked.length && !missing.length && !noAttendance, notLocked: coreLocked, incomplete: missing, studentsWithoutAttendance: noAttendance } });
       }
 
       if (route === 'admin/marksheet' && req.method === 'POST') {
         const b = await readBody(req);
         const subjectId = parseInt(b.subject_id || '0'), assessment = String(b.assessment || ''), action = String(b.action || 'draft');
-        if (!subjectId || !ASSESS_KEYS.includes(assessment) || !Array.isArray(b.records) || !['draft', 'lock'].includes(action)) return json(res, 400, { error: 'subject_id, assessment, records and action (draft or lock) required' });
+        if (!subjectId || !Array.isArray(b.records) || !['draft', 'lock'].includes(action)) return json(res, 400, { error: 'subject_id, assessment, records and action (draft or lock) required' });
         const sub = await loadSubject(subjectId);
         if (!sub) return json(res, 404, { error: 'Subject not found' });
         if (!(await inMyDept(sub.class_id))) return json(res, 403, { error: 'Outside your department' });
+        const mcfg = await markConfigFor(sql, subjectId);
+        const spec = sheetSpec(mcfg);
+        if (!spec.entryKeys.includes(assessment)) return json(res, 400, { error: 'Unknown assessment column: ' + assessment });
+        const compDef = mcfg ? mcfg.components.find(c => c.id === assessment) : null;
         const def = ASSESS.find(a => a.key === assessment);
-        const maxMarks = def.max !== null ? def.max : parseInt(b.max_marks || '0');
-        if (!Number.isInteger(maxMarks) || maxMarks < 1 || maxMarks > 200) return json(res, 400, { error: 'Max marks must be a whole number between 1 and 200' });
+        const maxMarks = compDef ? (compDef.entry_max || compDef.max) : (def.max !== null ? def.max : parseInt(b.max_marks || '0'));
+        if (!(maxMarks > 0) || maxMarks > 1000) return json(res, 400, { error: 'Max marks must be between 0 and 1000' });
+        if (mcfg) { const hist = await sql`SELECT DISTINCT max_marks FROM marks WHERE subject_id=${subjectId} AND assessment=${assessment}`; if (hist.length && hist[0].max_marks !== maxMarks) return json(res, 409, { error: 'Existing marks in this column are out of ' + hist[0].max_marks + '. Historical marks are never overwritten - change the component id or entry max, or ask the Director to resolve.' }); }
         const cur = (await sql`SELECT status FROM mark_sheets WHERE subject_id=${subjectId} AND assessment=${assessment}`)[0];
         const status = cur ? cur.status : 'open';
         if (status === 'locked') return json(res, 403, { error: assessment + ' is locked. Ask the admin to give you edit access.' });
@@ -1201,17 +1357,22 @@ module.exports = async (req, res) => {
           sheetRows(subjectId)
         ]);
         if (!students.length) return json(res, 409, { error: 'No students in this class' });
-        const sheets = sheetMap(shRows);
+        const mcfg = await markConfigFor(sql, subjectId);
+        const spec = sheetSpec(mcfg);
+        const sheets = sheetMap(shRows, spec);
         const problems = [];
-        CORE_KEYS.forEach(k => {
-          if (sheets[k].status !== 'locked') problems.push(ASSESS.find(a => a.key === k).short + ' is not saved and locked');
-          else if (students.some(s => !marks.some(m => m.student_id === s.id && m.assessment === k))) problems.push(ASSESS.find(a => a.key === k).short + ' has missing marks');
+        spec.core.forEach(k => {
+          if (!sheets[k] || sheets[k].status !== 'locked') problems.push(k + ' is not saved and locked');
+          else if (students.some(s => !marks.some(m => m.student_id === s.id && m.assessment === k))) problems.push(k + ' has missing marks');
         });
-        const noAtt = students.filter(s => !att.some(a => a.student_id === s.id && a.total > 0)).length;
-        if (noAtt) problems.push('Attendance is missing for ' + noAtt + ' student' + (noAtt > 1 ? 's' : ''));
+        if (spec.hasAttendance) {
+          const noAtt = students.filter(s => !att.some(a => a.student_id === s.id && a.total > 0)).length;
+          if (noAtt) problems.push('Attendance is missing for ' + noAtt + ' student' + (noAtt > 1 ? 's' : ''));
+        }
         if (problems.length) return json(res, 409, { error: 'Not ready to submit: ' + problems.join('; '), problems });
         const snap = {}; att.forEach(a => { snap[String(a.student_id)] = { present: a.present, total: a.total }; });
-        await sql`INSERT INTO subject_submissions(subject_id,status,submitted_by,submitted_at,att_snapshot,note) VALUES(${subjectId},'submitted',${me.uid},now(),${JSON.stringify(snap)}::jsonb,NULL) ON CONFLICT (subject_id) DO UPDATE SET status='submitted', submitted_by=${me.uid}, submitted_at=now(), att_snapshot=${JSON.stringify(snap)}::jsonb, note=NULL`;
+        const cfgSnap = mcfg ? JSON.stringify(mcfg) : null;
+        await sql`INSERT INTO subject_submissions(subject_id,status,submitted_by,submitted_at,att_snapshot,config_snapshot,note) VALUES(${subjectId},'submitted',${me.uid},now(),${JSON.stringify(snap)}::jsonb,${cfgSnap}::jsonb,NULL) ON CONFLICT (subject_id) DO UPDATE SET status='submitted', submitted_by=${me.uid}, submitted_at=now(), att_snapshot=${JSON.stringify(snap)}::jsonb, config_snapshot=${cfgSnap}::jsonb, note=NULL`;
         await logSheet(subjectId, '-', 'submitted, final result generated', students.length + ' students');
         return json(res, 200, { ok: true, students: students.length });
       }
@@ -1393,11 +1554,227 @@ module.exports = async (req, res) => {
         res.statusCode = 200; res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', 'attachment; filename="' + kind + '-class-' + cid + '.xlsx"');
         return res.end(buf);
       }
+      /* ================= v19: Director update routes ================= */
+      if (route === 'admin/subject-staff') {
+        if (req.method === 'GET') {
+          const sid = parseInt(q.subject_id || '0'); if (!sid) return json(res, 400, { error: 'subject_id required' });
+          const rows = await sql`SELECT ss.staff_user_id AS id, u.name, p.title, p.department_id FROM subject_staff ss JOIN users u ON u.id=ss.staff_user_id LEFT JOIN staff_profiles p ON p.user_id=u.id WHERE ss.subject_id=${sid} ORDER BY u.name`;
+          return json(res, 200, { staff: rows });
+        }
+        if (rank < 2) return json(res, 403, { error: 'Only the Director or in-charge can allot staff' });
+        const b = await readBody(req);
+        const sub = Number(b.subject_id), staffId = Number(b.staff_user_id);
+        if (!sub || !staffId) return json(res, 400, { error: 'subject and staff required' });
+        const sc = await sql`SELECT class_id FROM subjects WHERE id=${sub}`; if (!sc.length) return json(res, 404, { error: 'Subject not found' });
+        if (!(await inMyDept(sc[0].class_id))) return json(res, 403, { error: 'Outside your department' });
+        if (req.method === 'DELETE' || String(b.action || '') === 'remove') {
+          await sql`DELETE FROM subject_staff WHERE subject_id=${sub} AND staff_user_id=${staffId}`;
+          return json(res, 200, { ok: true });
+        }
+        if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
+        const st = await sql`SELECT id FROM users WHERE id=${staffId} AND role IN ('staff','admin','incharge')`; if (!st.length) return json(res, 400, { error: 'Staff member not found' });
+        await sql`INSERT INTO subject_staff(subject_id,staff_user_id) VALUES(${sub},${staffId}) ON CONFLICT DO NOTHING`;
+        return json(res, 200, { ok: true });
+      }
+
+      if (route === 'admin/subject-mark-config') {
+        if (req.method === 'GET') {
+          const sid = parseInt(q.subject_id || '0'); if (!sid) return json(res, 400, { error: 'subject_id required' });
+          return json(res, 200, { config: await markConfigFor(sql, sid), sample: SAMPLE_CONFIG });
+        }
+        if (rank < 2) return json(res, 403, { error: 'Only the Director or in-charge can set mark components' });
+        if (req.method === 'DELETE') {
+          const sid = parseInt(q.subject_id || '0'); if (!sid) return json(res, 400, { error: 'subject_id required' });
+          const sub0 = await sql`SELECT class_id FROM subjects WHERE id=${sid}`; if (!sub0.length) return json(res, 404, { error: 'Subject not found' });
+          if (!(await inMyDept(sub0[0].class_id))) return json(res, 403, { error: 'Outside your department' });
+          await sql`DELETE FROM subject_mark_config WHERE subject_id=${sid}`;
+          return json(res, 200, { ok: true });
+        }
+        if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
+        const b = await readBody(req);
+        const sid = Number(b.subject_id), total = Number(b.internal_total);
+        if (!sid || !Number.isFinite(total) || total <= 0 || total > 1000) return json(res, 400, { error: 'subject_id and a valid fixed total required' });
+        const convertTo = b.convert_to === undefined || b.convert_to === null || b.convert_to === '' ? null : Number(b.convert_to);
+        if (convertTo !== null && !(Number.isFinite(convertTo) && convertTo > 0 && convertTo <= 1000)) return json(res, 400, { error: 'convert_to must be a number up to 1000, or empty for no conversion' });
+        const sub0 = await sql`SELECT class_id FROM subjects WHERE id=${sid}`; if (!sub0.length) return json(res, 404, { error: 'Subject not found' });
+        if (!(await inMyDept(sub0[0].class_id))) return json(res, 403, { error: 'Outside your department' });
+        const comps = Array.isArray(b.components) ? b.components : [];
+        if (!comps.length || comps.length > 12) return json(res, 400, { error: '1 to 12 components required' });
+        const names = new Set(); const cids = new Set(); let sum = 0;
+        for (const c of comps) {
+          const name = String(c.name || '').trim();
+          if (!name || name.length > 40) return json(res, 400, { error: 'Every component needs a name (up to 40 characters)' });
+          if (names.has(name)) return json(res, 400, { error: 'Duplicate component: ' + name });
+          names.add(name);
+          const cid = String(c.id === undefined || c.id === null || c.id === '' ? name : c.id).trim();
+          if (!cid || cid.length > 60) return json(res, 400, { error: 'Invalid id for ' + name });
+          if (cids.has(cid)) return json(res, 400, { error: 'Duplicate component id: ' + cid });
+          cids.add(cid); c._cid = cid;
+          const mx = Number(c.max);
+          if (!Number.isFinite(mx) || mx <= 0 || mx > 1000) return json(res, 400, { error: 'Invalid max for ' + name });
+          const em = c.entry_max === undefined || c.entry_max === null || c.entry_max === '' ? null : Number(c.entry_max);
+          if (em !== null && !(Number.isInteger(em) && em > 0 && em <= 1000)) return json(res, 400, { error: 'Entry max for ' + name + ' must be a whole number up to 1000' });
+          const ty = c.type === 'attendance' ? 'attendance' : 'manual';
+          if (ty === 'manual' && em === null && !Number.isInteger(mx)) return json(res, 400, { error: 'Max for ' + name + ' must be a whole number, or give a whole-number entry max' });
+          sum += mx;
+        }
+        const balance = Math.round((total - sum) * 100) / 100;
+        if (Math.abs(balance) > 0.001) return json(res, 400, { error: 'Components add to ' + (Math.round(sum * 100) / 100) + ' - balance ' + balance + ' remaining to reach ' + total, balance });
+        const clean = comps.map(c => ({ id: c._cid, name: String(c.name).trim(), max: Number(c.max), ...(c.entry_max ? { entry_max: Number(c.entry_max) } : {}), type: c.type === 'attendance' ? 'attendance' : 'manual' }));
+        await sql`INSERT INTO subject_mark_config(subject_id,internal_total,convert_to,components,updated_by,updated_at) VALUES(${sid},${total},${convertTo},${JSON.stringify(clean)},${me.uid},now()) ON CONFLICT (subject_id) DO UPDATE SET internal_total=EXCLUDED.internal_total, convert_to=EXCLUDED.convert_to, components=EXCLUDED.components, updated_by=EXCLUDED.updated_by, updated_at=now()`;
+        return json(res, 200, { ok: true });
+      }
+
+      if (route === 'admin/attendance-corrections') {
+        if (req.method === 'GET') {
+          const canSeeAll = me.role === 'admin' || me.role === 'superadmin' || me.role === 'incharge';
+          const statusF = String(q.status || '');
+          const conds = [], params2 = [];
+          if (!canSeeAll) { params2.push(me.uid); conds.push('ac.requested_by=$' + params2.length); }
+          if (me.role === 'incharge') { if (!myDept) return json(res, 200, { corrections: [] }); params2.push(myDept); conds.push('c.department_id=$' + params2.length); }
+          if (['pending', 'approved', 'denied', 'applied'].includes(statusF)) { params2.push(statusF); conds.push('ac.status=$' + params2.length); }
+          const rows = await sql("SELECT ac.id, ac.student_id, ac.date::text AS date, ac.hour, ac.reason, ac.status, ac.created_at, ac.decided_at, st.name AS student, st.reg_no, st.roll_no, c.name AS class_name, u.name AS requested_by_name, s.name AS subject, du.name AS decided_by_name FROM attendance_corrections ac JOIN students st ON st.id=ac.student_id JOIN classes c ON c.id=st.class_id JOIN users u ON u.id=ac.requested_by LEFT JOIN users du ON du.id=ac.decided_by LEFT JOIN attendance a ON a.student_id=ac.student_id AND a.date=ac.date AND a.hour=ac.hour LEFT JOIN subjects s ON s.id=a.subject_id" + (conds.length ? ' WHERE ' + conds.join(' AND ') : '') + ' ORDER BY ac.created_at DESC LIMIT 200', params2);
+          return json(res, 200, { corrections: rows });
+        }
+        if (req.method === 'POST') {
+          if (me.role !== 'staff') return json(res, 403, { error: 'Only staff send correction requests' });
+          const b = await readBody(req);
+          const studentId = Number(b.student_id), date = String(b.date || ''), hour = parseInt(b.hour || '0');
+          if (!studentId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !hour) return json(res, 400, { error: 'student, date and hour required' });
+          const rec = await sql`SELECT a.subject_id, a.status FROM attendance a WHERE a.student_id=${studentId} AND a.date=${date} AND a.hour=${hour}`;
+          if (!rec.length) return json(res, 404, { error: 'No marked attendance for that student, date and hour' });
+          const mine = await sql`SELECT 1 FROM subject_staff WHERE subject_id=${rec[0].subject_id} AND staff_user_id=${me.uid}`;
+          if (!mine.length) return json(res, 403, { error: 'You are not allotted to this subject' });
+          const dup = await sql`SELECT 1 FROM attendance_corrections WHERE student_id=${studentId} AND date=${date} AND hour=${hour} AND requested_by=${me.uid} AND status='pending'`;
+          if (dup.length) return json(res, 409, { error: 'A request for this entry is already pending' });
+          const r = await sql`INSERT INTO attendance_corrections(student_id,date,hour,requested_by,reason) VALUES(${studentId},${date},${hour},${me.uid},${String(b.reason || '').slice(0, 300) || null}) RETURNING id`;
+          return json(res, 200, { ok: true, id: r[0].id });
+        }
+      }
+
+      if (route === 'admin/attendance-correction-decide' && req.method === 'POST') {
+        if (me.role !== 'admin' && me.role !== 'superadmin') return json(res, 403, { error: 'Director access only' });
+        const b = await readBody(req);
+        const id = Number(b.id), action = String(b.action || '');
+        if (!id || !['approve', 'deny'].includes(action)) return json(res, 400, { error: 'id and approve|deny required' });
+        const rows = await sql`UPDATE attendance_corrections SET status=${action === 'approve' ? 'approved' : 'denied'}, decided_by=${me.uid}, decided_at=now() WHERE id=${id} AND status='pending' RETURNING id`;
+        return rows.length ? json(res, 200, { ok: true }) : json(res, 404, { error: 'Request not found or already decided' });
+      }
+
+      if (route === 'admin/attendance-correct' && req.method === 'POST') {
+        const b = await readBody(req);
+        const id = Number(b.id), status = String(b.status || '');
+        if (!id || !['present', 'absent', 'od', 'leave', 'holiday'].includes(status)) return json(res, 400, { error: 'id and a valid status required' });
+        const rows = await sql`SELECT * FROM attendance_corrections WHERE id=${id}`;
+        if (!rows.length) return json(res, 404, { error: 'Request not found' });
+        const c = rows[0];
+        const isDirector = me.role === 'admin' || me.role === 'superadmin';
+        if (!isDirector) {
+          if (c.requested_by !== me.uid) return json(res, 403, { error: 'Not your request' });
+          const claim = await sql`UPDATE attendance_corrections SET status='applied', applied_at=now() WHERE id=${id} AND status='approved' RETURNING id`;
+          if (!claim.length) return json(res, 409, { error: c.status === 'pending' ? 'Waiting for Director approval' : 'This request is ' + c.status });
+        } else {
+          await sql`UPDATE attendance_corrections SET status='applied', applied_at=now() WHERE id=${id}`;
+        }
+        await sql`UPDATE attendance SET status=${status}, reason=${String(b.reason || '').slice(0, 300) || null}, marked_by=${me.uid}, marked_at=now() WHERE student_id=${c.student_id} AND date=${c.date} AND hour=${c.hour}`;
+        return json(res, 200, { ok: true });
+      }
+
+      if (route === 'admin/attendance-range' && req.method === 'GET') {
+        const studentId = Number(q.student_id), from = String(q.from || ''), to = String(q.to || '');
+        if (!studentId || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return json(res, 400, { error: 'student_id, from and to (YYYY-MM-DD) required' });
+        if (from > to) return json(res, 400, { error: 'from must be on or before to' });
+        const st = await sql`SELECT st.id, st.name, st.reg_no, st.roll_no, st.class_id, c.name AS class_name, c.semester FROM students st JOIN classes c ON c.id=st.class_id WHERE st.id=${studentId}`;
+        if (!st.length) return json(res, 404, { error: 'Student not found' });
+        if (!(await inMyDept(st[0].class_id))) return json(res, 403, { error: 'Outside your department' });
+        const params2 = [studentId, from, to];
+        let subjF = '';
+        if (me.role === 'staff') { params2.push(me.uid); subjF = ' AND a.subject_id IN (SELECT subject_id FROM subject_staff WHERE staff_user_id=$4)'; }
+        const rows = await sql("SELECT a.subject_id, s.name AS subject, s.code, COUNT(*) FILTER (WHERE a.status='present')::int AS present, COUNT(*)::int AS total FROM attendance a JOIN subjects s ON s.id=a.subject_id WHERE a.student_id=$1 AND a.date BETWEEN $2 AND $3" + subjF + ' GROUP BY a.subject_id, s.name, s.code ORDER BY s.name', params2);
+        const days = await sql("SELECT a.date::text AS date, COUNT(*) FILTER (WHERE a.status='present')::int AS present, COUNT(*)::int AS total FROM attendance a WHERE a.student_id=$1 AND a.date BETWEEN $2 AND $3" + subjF + ' GROUP BY a.date ORDER BY a.date', params2);
+        rows.forEach(r => { r.pct = r.total ? Math.round(r.present / r.total * 1000) / 10 : null; });
+        days.forEach(r => { r.pct = r.total ? Math.round(r.present / r.total * 1000) / 10 : null; });
+        const present = rows.reduce((a, r) => a + r.present, 0), total = rows.reduce((a, r) => a + r.total, 0);
+        const pct = total ? Math.round(present / total * 1000) / 10 : null;
+        const cfgR = await getSettings(sql, ['attendance_continuation_below', 'attendance_redo_below']);
+        const cont = cfgR.attendance_continuation_below ? Number(cfgR.attendance_continuation_below) : null, redo = cfgR.attendance_redo_below ? Number(cfgR.attendance_redo_below) : null;
+        let rule = null;
+        if (pct !== null) { if (redo !== null && pct < redo) rule = 'Redo'; else if (cont !== null && pct < cont) rule = 'Continuation'; }
+        return json(res, 200, { student: st[0], from, to, subjects: rows, days, present, total, pct, basis: 'present / marked hours; unmarked entries are not counted', rule, thresholds: { continuation_below: cont, redo_below: redo } });
+      }
+
+      if (route === 'admin/report' && req.method === 'GET') {
+        const kind = String(q.kind || 'attendance'), format = String(q.format || 'xlsx');
+        if (!['attendance', 'marks'].includes(kind)) return json(res, 400, { error: 'kind must be attendance or marks' });
+        if (!['xlsx', 'pdf'].includes(format)) return json(res, 400, { error: 'format must be xlsx or pdf' });
+        const params = []; let where = 'WHERE 1=1';
+        if (Number(q.class_id)) { params.push(Number(q.class_id)); where += ' AND c.id=$' + params.length; }
+        if (Number(q.semester)) { params.push(Number(q.semester)); where += ' AND c.semester=$' + params.length; }
+        if (Number(q.year)) { const y = Number(q.year); params.push(y * 2 - 1, y * 2); where += ' AND c.semester IN ($' + (params.length - 1) + ',$' + params.length + ')'; }
+        if (me.role === 'incharge') { if (!myDept) return json(res, 403, { error: 'No department assigned' }); params.push(myDept); where += ' AND c.department_id=$' + params.length; }
+        const classes = await sql('SELECT c.id, c.name FROM classes c ' + where + ' ORDER BY c.id', params);
+        if (!classes.length) return json(res, 404, { error: 'No classes match the filters' });
+        const nameRe = String(q.name || '').trim().toLowerCase(), regRe = String(q.reg_no || '').trim().toLowerCase();
+        const subjId = Number(q.subject_id) || 0, codeRe = String(q.code || '').trim().toLowerCase();
+        const pctF = (a) => (a && a.total ? Math.round(a.present / a.total * 1000) / 10 : '');
+        const today = FULL_DATE(new Date());
+        const xlSheets = [], pdfSections = [];
+        for (const cls of classes) {
+          const d = await buildConsolidated(sql, cls.id);
+          if (!d) continue;
+          let subs = d.subjects;
+          if (subjId) subs = subs.filter(s => s.id === subjId);
+          if (codeRe) subs = subs.filter(s => (s.code || '').toLowerCase().includes(codeRe));
+          if (!subs.length) continue;
+          let studs = d.students;
+          if (nameRe) studs = studs.filter(s => s.name.toLowerCase().includes(nameRe));
+          if (regRe) studs = studs.filter(s => (s.reg_no || '').toLowerCase().includes(regRe));
+          if (!studs.length) continue;
+          if (kind === 'attendance') {
+            const head = ['Roll No', 'Reg No', 'Student', ...subs.map(s => s.name + ' % (of marked hrs)'), 'Overall % (marked hrs)'];
+            const rows2 = [];
+            studs.forEach(s => {
+              const row = [s.roll_no || '', s.reg_no, s.name, ...subs.map(x => pctF(s.per[x.id] && s.per[x.id].att))];
+              let pr = 0, tt = 0; subs.forEach(x => { const a = s.per[x.id] && s.per[x.id].att; if (a) { pr += a.present; tt += a.total; } });
+              row.push(tt ? Math.round(pr / tt * 1000) / 10 : ''); rows2.push(row);
+            });
+            const widths = [10, 14, 24, ...subs.map(() => 14), 10];
+            xlSheets.push({ name: cls.name.slice(0, 28), rows: [[cls.name + ' - Attendance'], ['Generated ' + today], [], head, ...rows2], widths, headerRow: 3, titleRows: [0] });
+            pdfSections.push({ title: cls.name + ' - Attendance', subtitle: 'Generated ' + today, head, rows: rows2, widths });
+          } else {
+            for (const x of subs) {
+              const comps = x.components ? x.components.filter(c => c.type !== 'attendance') : null;
+              const colDefs = comps ? comps.map(c => ({ key: c.id, label: c.name + ' /' + (c.entry_max || c.max) })) : ASSESS.map(a => ({ key: a.key, label: a.short + (a.max ? ' /' + a.max : '') }));
+              const head = ['Roll No', 'Reg No', 'Student', ...colDefs.map(c => c.label), 'Att % (of marked)', 'Internal' + (x.internal_total ? ' /' + x.internal_total : ' /25'), 'Final'];
+              const rows2 = [];
+              studs.forEach(s => {
+                const p = s.per[x.id];
+                rows2.push([s.roll_no || '', s.reg_no, s.name, ...colDefs.map(c => p.marks[c.key] === undefined ? '' : p.marks[c.key]), pctF(p.att), p.internal === null ? '' : p.internal, x.submitted ? 'Generated' : 'Pending']);
+              });
+              const widths = [10, 14, 24, ...colDefs.map(() => 12), 9, 12, 11];
+              xlSheets.push({ name: (cls.name + ' ' + x.name).slice(0, 28), rows: [[cls.name + ' - ' + x.name + ' - Marks'], ['Generated ' + today], [], head, ...rows2], widths, headerRow: 3, titleRows: [0] });
+              pdfSections.push({ title: cls.name + ' - ' + x.name + ' - Marks', subtitle: 'Generated ' + today, head, rows: rows2, widths });
+            }
+          }
+        }
+        if (!xlSheets.length) return json(res, 404, { error: 'Nothing matches the filters' });
+        if (format === 'xlsx') {
+          const buf = makeXlsx(xlSheets);
+          res.statusCode = 200; res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', 'attachment; filename="report-' + kind + '.xlsx"');
+          return res.end(buf);
+        }
+        const buf = makeTablePdf(pdfSections);
+        res.statusCode = 200; res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', 'attachment; filename="report-' + kind + '.pdf"');
+        return res.end(buf);
+      }
+
       if (route === 'staff/today' && req.method === 'GET') {
         const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
         const wd = new Date(today + 'T12:00:00Z').getUTCDay();
-        const rows = await sql`SELECT t.weekday,t.hour,c.name AS class_name,s.name AS subject,s.code,(SELECT day_order FROM date_day_orders dd WHERE dd.class_id=t.class_id AND dd.date=${today}) AS override_order FROM timetable t JOIN subjects s ON s.id=t.subject_id JOIN subject_details d ON d.subject_id=s.id AND d.staff_user_id=${me.uid} JOIN classes c ON c.id=t.class_id`;
-        const periods = rows.filter(r => (r.override_order != null ? r.override_order : (wd === 0 ? 7 : wd)) === r.weekday)
+        const cfgT = await getSettings(sql, ['day_order_count']);
+        const cnt = Number(cfgT.day_order_count || 5) || 5;
+        const rows = await sql`SELECT t.weekday,t.hour,c.name AS class_name,s.name AS subject,s.code,(SELECT day_order FROM date_day_orders dd WHERE dd.class_id=t.class_id AND dd.date=${today}) AS override_order FROM timetable t JOIN subjects s ON s.id=t.subject_id JOIN subject_staff d ON d.subject_id=s.id AND d.staff_user_id=${me.uid} JOIN classes c ON c.id=t.class_id`;
+        const periods = rows.filter(r => { const eff = r.override_order != null ? r.override_order : (wd === 0 ? 7 : wd); return eff === r.weekday && (r.override_order != null || eff <= cnt); })
           .map(r => ({ class_name: r.class_name, hour: r.hour, subject: r.subject, code: r.code }))
           .sort((a, b) => a.hour - b.hour);
         return json(res, 200, { today, periods });
@@ -1421,8 +1798,7 @@ module.exports = async (req, res) => {
         if (!(await inMyDept(cid))) return json(res, 403, { error: 'Outside your department' });
         const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
         const wd = new Date(today + 'T12:00:00Z').getUTCDay();
-        const ov = await sql`SELECT day_order FROM date_day_orders WHERE class_id=${cid} AND date=${today}`;
-        const dayOrder = ov.length ? ov[0].day_order : (wd === 0 ? 7 : wd);
+        const dayOrder = await dayOrderFor(sql, cid, today, wd);
         const slot = await sql`SELECT subject_id FROM timetable WHERE class_id=${cid} AND weekday=${dayOrder} AND hour=${hour}`;
         if (!slot.length) return json(res, 404, { error: 'No subject in this slot today' });
         const code = Array.from({ length: 6 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('');
@@ -1545,3 +1921,4 @@ module.exports = async (req, res) => {
     return json(res, 500, { error: 'Server error: ' + e.message });
   }
 };
+

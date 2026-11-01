@@ -27,6 +27,7 @@ async function init() {
   for (let i = 0; i < names.length; i++) await q('INSERT INTO students(user_id,class_id,reg_no,roll_no,name) VALUES($1,1,$2,$3,$4)', [i === 0 ? 1 : i === 1 ? 7 : null, '99SEED0' + (i + 1), '99SEED9' + (i + 1), names[i]]);
   for (let i = 0; i < 3; i++) await q('INSERT INTO students(class_id,reg_no,roll_no,name) VALUES(2,$1,$2,$3)', ['99SEDC0' + (i + 1), '99SEDC9' + (i + 1), 'Com ' + (i + 1)]);
   await q("INSERT INTO subjects(class_id,name,code) VALUES (1,'Data Structures','CS101'),(1,'Algorithms','CS102'),(1,'Legacy Maths','CS103'),(2,'Accounts','BC101')");
+  await q("INSERT INTO subject_details(subject_id,staff_user_id,syllabus) VALUES (1,2,''),(2,2,''),(3,2,''),(4,6,'')");
   for (let w = 1; w <= 7; w++) for (let h = 1; h <= 5; h++) await q('INSERT INTO timetable(class_id,weekday,hour,subject_id) VALUES(1,$1,$2,$3)', [w, h, ((h - 1) % 3) + 1]);
   // legacy marks (before v18 exists): subject 3 complete (all core, all 8 students), subject 2 only CIA-1
   const core = [['Internal Assessment 1', 75, 60], ['Internal Assessment 2', 75, 50], ['Assignment 1', 3, 3], ['Assignment 2', 3, 2], ['Library', 1, 1]];
@@ -50,3 +51,4 @@ const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inl
 }
 module.exports = { init };
 if (require.main === module) init().then(() => console.log('listening ' + (process.env.PORT || 4310)));
+

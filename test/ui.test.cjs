@@ -95,7 +95,51 @@ const out = []; const ok = (m) => { out.push('PASS ' + m); };
   const t = await txt(stu, '#app'); assert(/Data Structures/.test(t)); ok('student final result page shows submitted subject');
   assert(/still being completed/.test(t)); ok('student sees pending note for unsubmitted subjects');
   await go(stu, '#/result/ca1', '.titem'); await shot(stu, '16-student-ca1');
+  // ---------- v19 Director-update pages ----------
+  const staffTk2 = (await (await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mobile: '9000000002', password: 'Pass@123' }) })).json()).token;
+  const ros = await (await fetch(base + '/api/admin/roster?class_id=1&date=2026-10-12&hour=1', { headers: { Authorization: 'Bearer ' + staffTk2 } })).json();
+  const sid1 = ros.students[0].id;
+  const cresp = await fetch(base + '/api/admin/attendance-corrections', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + staffTk2 }, body: JSON.stringify({ student_id: sid1, date: '2026-09-01', hour: 1, reason: 'Wrongly marked absent' }) });
+  assert.equal(cresp.status, 200, 'correction request seeded for UI flow');
+
+  await go(staff, '#/s/corrections', '#crload');
+  assert((await txt(staff, '#app')).includes('Wrongly marked absent'), 'staff sees own request');
+  await shot(staff, '18-staff-corrections', true); ok('staff corrections page: request form plus own request listed');
+
+  await go(admin, '#/s/corrections', '[data-approve]');
+  await shot(admin, '19-admin-corrections'); ok('admin corrections page: approve and deny visible');
+  await admin.click('[data-approve]');
+  await admin.waitForFunction(() => document.getElementById('app').innerText.includes('Approved'), { timeout: 8000 });
+  assert((await txt(admin, '#app')).includes('Approved'), 'approved state shown');
+  await shot(admin, '20-admin-correction-approved'); ok('admin approves correction request');
+
+  await go(admin, '#/s/allot', '#alc');
+  assert((await txt(admin, '#app')).includes('Choose staff to add'), 'allotment form rendered');
+  await shot(admin, '21-admin-allot', true); ok('staff allotment page renders');
+
+  await go(admin, '#/s/markcfg', '#cfs');
+  await admin.select('#cfs', '2'); await admin.waitForSelector('#cftotal', { timeout: 8000 }); await new Promise(r => setTimeout(r, 400));
+  assert((await txt(admin, '#app')).includes('Components add up exactly'), 'balance line shows exact sum');
+  await shot(admin, '22-admin-markcfg', true); ok('marks setup page renders with live balance');
+
+  await go(admin, '#/s/attrange', '#rggo');
+  await admin.evaluate(() => { document.getElementById('rgfrom').value = '2026-09-01'; document.getElementById('rgto').value = '2026-09-04'; });
+  await admin.click('#rggo');
+  await admin.waitForFunction(() => document.querySelector('#rngout') && /subject-wise/i.test(document.querySelector('#rngout').innerText), { timeout: 8000 });
+  assert(/of marked/i.test(await txt(admin, '#rngout')), 'denominator basis shown');
+  await shot(admin, '23-admin-attrange', true); ok('attendance range search renders subject-wise and day-wise tables');
+
+  await go(admin, '#/s/reports', '#rpgo');
+  assert((await txt(admin, '#app')).includes('Download report'), 'reports page rendered');
+  await shot(admin, '24-admin-reports'); ok('reports page renders (download bytes covered by API tests)');
+
+  await go(admin, '#/more', '.titem');
+  const moreTxt = await txt(admin, '#app');
+  for (const m of ['Staff Allotment', 'Marks Setup', 'Attendance Corrections', 'Attendance Search', 'Reports']) assert(moreTxt.includes(m), 'menu has ' + m);
+  ok('More menu lists all five new pages');
+
   const att = await session('9000000001', 'Pass@123'); await go(att, '#/att', '#app'); await new Promise(r => setTimeout(r, 600)); await shot(att, '17-student-attendance-grid');
   assert.deepEqual(errors, [], 'browser errors: ' + errors.join(' | ')); ok('no browser console / page errors');
   console.log(out.join('\n')); await browser.close(); server.close(); process.exit(0);
 })().catch(async e => { console.log(out.join('\n')); console.error('FAIL', e.message); process.exit(1); });
+

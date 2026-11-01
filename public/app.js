@@ -34,6 +34,11 @@ function applyBrand() {
 }
 fetch('/api/public/branding').then(r => r.ok ? r.json() : null).then(b => { if (b) { BRAND = b; localStorage.setItem('et_brand', JSON.stringify(b)); applyBrand(); } }).catch(() => {});
 applyBrand();
+const TT = () => (BRAND.timetable || { day_orders: 6, periods: 10, period_minutes: 75 });
+const dayCount = () => Number(TT().day_orders) || 6;
+const periodCount = () => Number(TT().periods) || 10;
+const roleLabel = () => BRAND.admin_role_label || 'Director';
+const dayTabs = (periods) => { const mx = Math.max(dayCount(), ...((periods || []).map(p => p.weekday || 0))); return Array.from({ length: mx }, (_, i) => i + 1); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path, opts = {}) {
   const res = await fetch('/api/' + path, {
@@ -58,7 +63,7 @@ const isStaff = () => rank()>=1;
 const isAdmin = () => rank()>=3;
 const isSuper = () => rank()>=4;
 const isAdminPlus = () => rank()>=3;
-const roleName=(r)=>({student:'Student',staff:'Staff',incharge:'Department In-Charge',admin:'Administrator',superadmin:'Super Admin'})[r]||r;
+const roleName=(r)=>({student:'Student',staff:'Staff',incharge:'Department In-Charge',admin:roleLabel(),superadmin:'Super Admin'})[r]||r;
 function applyDark(){document.body.classList.toggle('dark',localStorage.getItem('et_dark')==='1');}
 function toggleDark(){localStorage.setItem('et_dark',localStorage.getItem('et_dark')==='1'?'0':'1');applyDark();drawerProfile=null;openDrawer();}
 applyDark();
@@ -98,10 +103,10 @@ function drawerHTML(profile){
     h+='<div class="dsec">'+(isAdmin()?'Staff area':'Work')+'</div>'+item('s/home','home','Home')+item('s/mark','mark','Mark Attendance')+item('s/marks','marks','Enter Marks')+item('s/manage','man','Students & Subjects');
     h+='<div class="dsec">College</div>'+item('s/college','col','College Records')+item('s/library','lib','Library Desk')+item('s/semester','sem','Semester Results')+item('s/fees','fee','Fee Ledger')+item('materials','lib','Study Materials')+item('announce','abs','Announcements');
     if(isAdmin()){
-      h+='<div class="dsec">Admin only</div>'+item('a/logic','set','Marking Logic & Settings')+item('a/students','stu','View a Student');
+      h+='<div class="dsec">'+roleLabel()+' only</div>'+item('a/logic','set','Marking Logic & Settings')+item('a/students','stu','View a Student');
     }
     if(isAdminPlus()){
-      h+='<div class="dsec">'+(isSuper()?'Super admin':'Administration')+'</div>'+item('x/users','set','User Management');
+      h+='<div class="dsec">'+(isSuper()?'Super admin':roleLabel())+'</div>'+item('x/users','set','User Management');
     }
     h+='<div class="dsec">Account</div>'+item('profile','prof','My Profile');
   }
@@ -291,8 +296,9 @@ async function pageResultTopic(key){
     const rows=(fn)=>d.subjects.map((s,i)=>fn(s,i)).join('');
     const card=(inner)=>'<div class="card">'+inner+'</div>';
     if(key==='final'){
-      html+=card('<h3>Final results &middot; internal 25 + external 75</h3><table class="rtable"><thead><tr><th>Subject</th><th>Int /25</th><th>Ext /75</th><th>Total /100</th><th>Result</th></tr></thead><tbody>'+d.subjects.map(s=>'<tr><td><b>'+esc(s.name)+'</b><br><span class="muted" style="font-size:10px">'+esc(s.code)+'</span></td><td>'+(s.internal===null?'--':s.internal.toFixed(1))+'</td><td>'+(s.external===null?'--':s.external)+'</td><td><b>'+(s.combined===null?'--':s.combined.toFixed(1))+'</b></td><td>'+(s.pass===null?'<span class="pill warn">Pend</span>':s.pass?'<span class="pill ok">Pass</span>':'<span class="pill bad">Fail</span>')+'</td></tr>').join('')+'</tbody></table>');
-      html+='<div class="card muted">Internal = CA-1 + CA-2 (converted) + assignments + attendance + library, out of 25. External out of 75, pass '+c.external_pass+'. Total out of 100.</div>';
+      const anyConv=d.subjects.some(s=>s.converted!==null&&s.converted!==undefined);
+      html+=card('<h3>Final results</h3><table class="rtable"><thead><tr><th>Subject</th><th>Internal</th>'+(anyConv?'<th>Converted</th>':'')+'<th>Ext /75</th><th>Total /100</th><th>Result</th></tr></thead><tbody>'+d.subjects.map(s=>'<tr><td><b>'+esc(s.name)+'</b><br><span class="muted" style="font-size:10px">'+esc(s.code)+'</span></td><td>'+(s.internal===null?'--':s.internal.toFixed(1)+' /'+(s.mark_config?s.mark_config.total:25))+'</td>'+(anyConv?'<td>'+(s.converted===null||s.converted===undefined?'--':s.converted.toFixed(2)+(s.mark_config&&s.mark_config.convert_to?' /'+s.mark_config.convert_to:''))+'</td>':'')+'<td>'+(s.external===null?'--':s.external)+'</td><td><b>'+(s.combined===null?'--':s.combined.toFixed(1))+'</b></td><td>'+(s.pass===null?'<span class="pill warn">Pend</span>':s.pass?'<span class="pill ok">Pass</span>':'<span class="pill bad">Fail</span>')+'</td></tr>').join('')+'</tbody></table>');
+      html+='<div class="card muted">Internal components and totals are set per subject by the '+esc(roleLabel())+'. External out of 75, pass '+c.external_pass+'. Total out of 100.</div>';
     } else if(key==='ca1'||key==='ca2'){
       const an=AS_NAMES[key];
       html+=card('<h3>'+esc(an)+' &middot; out of '+c.cia_raw_max+' &middot; pass '+c.cia_pass+'</h3>'+rows((s)=>{
@@ -314,7 +320,12 @@ async function pageResultTopic(key){
     } else if(key==='prac'){
       html+=card('<h3>Practical / practice marks</h3>'+rows((s)=>{const m=s.marks['Practical'];return '<div class="titem"><b>'+esc(s.name)+'<span>'+esc(s.code)+'</span></b><span style="font-weight:800">'+(m?(m.score+' / '+m.max):'--')+'</span></div>';}));
     } else if(key==='int'){
-      html+=card('<h3>Internal total &middot; out of 25 &middot; pass '+c.internal_pass+'</h3>'+rows((s)=>'<div class="titem"><b>'+esc(s.name)+'<span>'+esc(s.code)+'</span></b><span style="font-weight:800">'+(s.internal===null?'Pending':s.internal.toFixed(2)+' / 25')+'</span>'+chipFor(s.internal===null?'pending':s.internal>=c.internal_pass?'pass':'fail')+'</div>'));
+      html+=card('<h3>Internal total</h3>'+rows((s)=>{
+        const tot=s.mark_config?s.mark_config.total:25;
+        const conv=s.mark_config&&s.mark_config.convert_to?'<div class="muted" style="font-size:11px">Converted: '+(s.converted===null||s.converted===undefined?'Pending':s.converted.toFixed(2)+' / '+s.mark_config.convert_to)+'</div>':'';
+        return '<div class="titem"><b>'+esc(s.name)+'<span>'+esc(s.code)+'</span>'+conv+'</b><span style="font-weight:800">'+(s.internal===null?'Pending':s.internal.toFixed(2)+' / '+tot)+'</span>'+(s.mark_config?'':chipFor(s.internal===null?'pending':s.internal>=c.internal_pass?'pass':'fail'))+'</div>';
+      }));
+      html+='<div class="card muted">Each subject total is the fixed mark set by the '+esc(roleLabel())+'. Converted value uses that subject&rsquo;s conversion scale when set.</div>';
     } else if(key==='sem'){
       const pub=d.subjects.filter(s=>s.external!==null);
       const passed=pub.filter(s=>s.pass===true).length;
@@ -324,6 +335,20 @@ async function pageResultTopic(key){
       html+='<div class="card muted" style="margin-bottom:0">CA tests convert /10 (70 &rarr; 7). Two assignments 3+3, attendance '+c.attendance_weight+', library '+c.library_weight+'. Internal pass: '+c.internal_pass+' / 25.</div>';
       html+=d.subjects.map((s,i)=>{
         const a1=s.marks['Assignment 1'],a2=s.marks['Assignment 2'];
+        if(s.mark_config){
+          const mc=s.mark_config;
+          const crows=mc.components.map(cp=>{
+            if(cp.type==='attendance')return '<div class="drow"><span>'+esc(cp.name)+' (attendance)</span><b>'+(mc.per&&mc.per[cp.id]!=null?mc.per[cp.id].toFixed(2)+' / '+cp.max:'Pending')+'</b></div>';
+            const m=s.marks[cp.id];
+            return '<div class="drow"><span>'+esc(cp.name)+'</span><b>'+(m?m.score+' / '+m.max:'Pending')+(mc.per&&mc.per[cp.id]!=null?' = '+mc.per[cp.id].toFixed(2)+' / '+cp.max:'')+'</b></div>';
+          }).join('');
+          return '<div class="scards" style="margin:0"><div class="scard '+acc(i)+'"><div class="top">&#128218; '+esc(s.name)+'</div><div class="body">'+
+            crows+
+            '<div class="drow" style="border-top:2px solid var(--line)"><span><b>Internal total</b></span><b style="color:var(--brand)">'+(s.internal===null?'Pending':s.internal.toFixed(2)+' / '+mc.total)+'</b></div>'+
+            (mc.convert_to?'<div class="drow"><span>Converted</span><b>'+(s.converted===null||s.converted===undefined?'Pending':s.converted.toFixed(2)+' / '+mc.convert_to)+'</b></div>':'')+
+            '<div class="drow"><span>External</span><b>'+(s.external===null?'Not published':s.external+' / '+c.external_max)+'</b></div>'+
+            '</div></div></div>';
+        }
         return '<div class="scards" style="margin:0"><div class="scard '+acc(i)+'"><div class="top">&#128218; '+esc(s.name)+'</div><div class="body">'+
           '<div class="drow"><span>CA-1 test</span><b>'+(s.marks['Internal Assessment 1']?s.marks['Internal Assessment 1'].score+' / '+s.marks['Internal Assessment 1'].max:'Pending')+'</b></div>'+
           '<div class="drow"><span>CA-2 test</span><b>'+(s.marks['Internal Assessment 2']?s.marks['Internal Assessment 2'].score+' / '+s.marks['Internal Assessment 2'].max:'Pending')+'</b></div>'+
@@ -392,11 +417,11 @@ async function pageTimetable(){
     if(!ttDay)ttDay=todayOrder||1;
     const over=Object.fromEntries((d.dayOrders||[]).map(x=>[x.date,x.day_order]));
     let html=hd('Time Table','Day-order wise periods');
-    html+='<div class="tabs daytabs">'+[1,2,3,4,5,6].map(n=>'<div class="tab'+(ttDay===n?' on':'')+(n===todayOrder?' today':'')+'" data-ttd="'+n+'">Day '+n+'</div>').join('')+'</div>';
+    html+='<div class="tabs daytabs">'+dayTabs(d.periods).map(n=>'<div class="tab'+(ttDay===n?' on':'')+(n===todayOrder?' today':'')+'" data-ttd="'+n+'">Day '+n+'</div>').join('')+'</div>';
     const periods=d.periods.filter(p=>p.weekday===ttDay);
     html+='<div class="scards">'+(periods.length?periods.map((p,i)=>'<div class="scard '+acc(i)+'"><div class="top">&#128218; '+esc(p.subject)+'</div><div class="body">'+
       '<div class="row"><span class="chip">Hour '+p.hour+'</span><span class="muted">'+esc(p.code)+'</span></div>'+
-      '<div class="row" style="margin-top:9px">'+(p.photo_url?'<img class="staff-photo" src="'+esc(p.photo_url)+'" alt="">':'<div class="staff-photo" style="display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--brand)">'+initial(p.staff||'?')+'</div>')+'<div style="flex:1"><b style="font-size:13.5px">'+esc(p.staff||'Staff not assigned')+'</b><div class="muted">'+esc(p.staff_title||'')+'</div></div></div>'+
+      '<div class="row" style="margin-top:9px">'+((p.photo_url&&p.photo_url.split(',')[0])?'<img class="staff-photo" src="'+esc(p.photo_url.split(',')[0])+'" alt="">':'<div class="staff-photo" style="display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--brand)">'+initial(p.staff||'?')+'</div>')+'<div style="flex:1"><b style="font-size:13.5px">'+esc((p.staff||'').split(',').filter(x=>x.trim()).join(' &middot; ')||'Staff not assigned')+'</b><div class="muted">'+esc((p.staff_title||'').split(',').filter(x=>x.trim()).join(' &middot; '))+'</div></div></div>'+
       (p.syllabus?'<div class="muted" style="margin-top:9px;white-space:pre-wrap">'+esc(p.syllabus.length>140?p.syllabus.slice(0,140)+'...':p.syllabus)+'</div>':'')+
       '</div></div>').join(''):'<div class="card"><div class="empty">No periods on Day '+ttDay+'.</div></div>')+'</div>';
     const dates=Object.keys(over).sort().reverse().slice(0,10);
@@ -595,7 +620,7 @@ async function pageTimetable(){
     const tnum=((dbase.getDay()+6)%7)+1;
     const dlab=n=>{const dd=new Date(dbase);dd.setDate(dd.getDate()+((n-tnum+7)%7));return dd.getDate()+' '+dd.toLocaleDateString('en-GB',{month:'short'});};
     let html=hd('Time Table','Day-order wise periods');
-    html+='<div class="tabs daytabs">'+[1,2,3,4,5,6].map(n=>'<div class="tab'+(ttDay===n?' on':'')+(n===todayOrder?' today':'')+'" data-ttd="'+n+'"><div>Day '+n+'</div><div class="dtd">'+dlab(n)+'</div></div>').join('')+'</div>';
+    html+='<div class="tabs daytabs">'+dayTabs(d.periods).map(n=>'<div class="tab'+(ttDay===n?' on':'')+(n===todayOrder?' today':'')+'" data-ttd="'+n+'"><div>Day '+n+'</div><div class="dtd">'+dlab(n)+'</div></div>').join('')+'</div>';
     const periods=d.periods.filter(p=>p.weekday===ttDay);
     html+='<div class="scards">'+(periods.length?periods.map((p,i)=>'<div class="scard '+acc(i)+'"><div class="top">&#128218; '+esc(p.subject)+'</div><div class="body">'+
       '<div class="row"><span class="chip">Hour '+p.hour+'</span><span class="muted">'+esc(p.code)+'</span></div>'+
@@ -649,7 +674,7 @@ async function pageSMark(){
     let html=hd('Mark Attendance',d.subject?'Hour '+d.hour+' · '+d.subject.name+' ('+d.subject.code+')':'No subject in this slot');
     html+='<div class="card"><div class="row" style="gap:8px;align-items:flex-end">'+
       '<div style="flex:1"><label style="margin-top:0">Date</label><input type="date" id="md" value="'+d.date+'"></div>'+
-      '<div style="width:104px"><label style="margin-top:0">Hour</label><select id="mh">'+[1,2,3,4,5,6,7,8].map(h=>'<option value="'+h+'"'+(h===d.hour?' selected':'')+'>Hour '+h+'</option>').join('')+'</select></div></div>'+
+      '<div style="width:104px"><label style="margin-top:0">Hour</label><select id="mh">'+Array.from({length:Math.max(periodCount(),8)},(_,i)=>i+1).map(h=>'<option value="'+h+'"'+(h===d.hour?' selected':'')+'>Hour '+h+'</option>').join('')+'</select></div></div>'+
       (classes.length>1?'<label>Class</label><select id="mc">'+classes.map(c=>'<option value="'+c.id+'"'+(c.id===markSel.class_id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select>':'')+
       '<div class="muted" style="margin-top:8px">Day order: Day '+d.dayOrder+'</div></div>';
     if(!d.subject){
@@ -1142,6 +1167,8 @@ function pageSMore(){
     ['#/profile','My Profile','Details and logout','&#128100;']
   ];
   if(rank()>=2)menu.splice(2,0,['#/s/consol','Consolidated View','All marks and attendance in tables, Excel download','&#128202;']);
+  if(rank()>=2)menu.splice(3,0,['#/s/allot','Staff Allotment','Allot teachers to subjects','&#128106;'],['#/s/markcfg','Marks Setup','Fixed totals, components and conversion','&#129518;']);
+  { const ri=menu.findIndex(m=>m[0]==='#/materials'); menu.splice(ri<0?menu.length-1:ri,0,['#/s/corrections','Attendance Corrections','Request and approve fixes to marked entries','&#128395;'],['#/s/attrange','Attendance Search','Date-range view for one student','&#128269;'],['#/s/reports','Reports','Filtered Excel and PDF downloads','&#128196;']); }
   if(isAdmin())menu.splice(3,0,['#/s/approvals','Edit Requests','Approve staff requests to change locked marks','&#128273;']);
   if(isAdmin()){
     menu.push(['#/a/logic','Marking Logic & Settings','Weights, pass marks, UPI (admin)','&#9881;']);
@@ -1314,7 +1341,7 @@ async function pageXUsers(){
     const cls=d.classes.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('');
     let html=hd('User Management','Create and manage every account');
     html+='<div class="card"><h3>Create account</h3>'+field('un','Full name')+field('um','Mobile number','tel','maxlength="10" inputmode="numeric"')+field('up','Password','text','placeholder="min 6 characters"')+
-      selectF('ur','Role','<option value="student">Student</option><option value="staff">Staff</option><option value="incharge">Department In-Charge</option><option value="admin">Admin</option><option value="superadmin">Super Admin</option>')+
+      selectF('ur','Role','<option value="student">Student</option><option value="staff">Staff</option><option value="incharge">Department In-Charge</option><option value="admin">'+roleLabel()+'</option><option value="superadmin">Super Admin</option>')+
       selectF('udep','Department (staff / in-charge)','<option value="">Not set</option>'+deps)+
       selectF('ucls','Class (students)','<option value="">Not set</option>'+cls)+
       field('ureg','Register number (students)')+
@@ -1643,6 +1670,15 @@ function route(){
     if(h==='s/semester')return pageSSemester();
     if(h==='s/fees')return pageSFees();
   }
+  const v19Routes={'s/allot':2,'s/markcfg':2,'s/corrections':1,'s/attrange':1,'s/reports':1};
+  if(v19Routes[h]!==undefined){
+    if(rank()<v19Routes[h]){ location.hash=rank()<1?'#/home':'#/s/home'; return; }
+    if(h==='s/allot')return pageSAllot();
+    if(h==='s/markcfg')return pageSMarkCfg();
+    if(h==='s/corrections')return pageSCorrections();
+    if(h==='s/attrange')return pageSAttRange();
+    if(h==='s/reports')return pageSReports();
+  }
   if(USER.role==='parent'){ if(h!=='p/home'&&h!=='profile'){location.hash='#/p/home';return;} if(h==='p/home')return pagePHome(); }
   if(h==='announce')return pageAnnounce();
   if(h==='progress'){ if(USER.role!=='student'){location.hash=homeHash();return;} return pageProgress(); }
@@ -1670,6 +1706,211 @@ function route(){
   }
   location.hash=homeHash();
 }
+
+/* ================= v19: Director update pages ================= */
+let allotCls = 0;
+async function pageSAllot() {
+  loading();
+  try {
+    const classes = await ensureClasses();
+    if (!allotCls && classes.length) allotCls = classes[0].id;
+    const [subs, col] = await Promise.all([api('admin/subjects?class_id=' + allotCls), api('admin/college')]);
+    const lists = await Promise.all(subs.subjects.map(s => api('admin/subject-staff?subject_id=' + s.id).catch(() => ({ staff: [] }))));
+    let html = hd('Staff Allotment', 'Allot teachers to subjects - they can mark and see only their subjects');
+    html += '<div class="card" style="padding:10px 12px"><label style="margin-top:0">Class</label><select id="alc" style="margin:0">' + classes.map(c => '<option value="' + c.id + '"' + (c.id === allotCls ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></div>';
+    html += subs.subjects.map((s, i) => {
+      const cur = lists[i].staff;
+      const opts = col.staff.filter(u => !cur.some(x => x.id === u.id)).map(u => '<option value="' + u.id + '">' + esc(u.name) + (u.title ? ' (' + esc(u.title) + ')' : '') + '</option>').join('');
+      return '<div class="card"><h3 style="margin-top:0">' + esc(s.name) + ' <span class="muted" style="font-weight:400">' + esc(s.code) + '</span></h3>' +
+        (cur.length ? cur.map(u => '<div class="rosteritem"><div class="rinfo"><div class="rname">' + esc(u.name) + '</div><div class="rmeta">' + esc(u.title || '') + '</div></div><button class="iconbtn" data-rm="' + s.id + '|' + u.id + '" title="Remove">&#10006;</button></div>').join('') : '<div class="muted" style="margin-bottom:8px">No staff allotted yet.</div>') +
+        '<div class="row" style="gap:8px;align-items:flex-end;margin-top:6px"><div style="flex:1"><select id="aladd' + s.id + '" style="margin:0"><option value="">Choose staff to add</option>' + opts + '</select></div><button class="btn sm" data-add="' + s.id + '" style="margin:0">Add</button></div><div id="almsg' + s.id + '"></div></div>';
+    }).join('');
+    if (!subs.subjects.length) html += '<div class="card"><div class="empty">Add subjects first in Students &amp; Subjects.</div></div>';
+    $app.innerHTML = html + bnavFor('');
+    document.getElementById('alc').onchange = e => { allotCls = parseInt(e.target.value); pageSAllot(); };
+    document.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { const [sid, uid] = b.dataset.rm.split('|'); try { await api('admin/subject-staff', { method: 'POST', body: { subject_id: Number(sid), staff_user_id: Number(uid), action: 'remove' } }); pageSAllot(); } catch (e) { alert(e.message); } });
+    document.querySelectorAll('[data-add]').forEach(b => b.onclick = async () => { const sid = b.dataset.add, uid = Number(val('aladd' + sid)), m = document.getElementById('almsg' + sid); if (!uid) return; try { await api('admin/subject-staff', { method: 'POST', body: { subject_id: Number(sid), staff_user_id: uid } }); pageSAllot(); } catch (e) { m.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; } });
+  } catch (e) { $app.innerHTML = hd('Staff Allotment') + errPage(e) + bnavFor(''); }
+}
+
+let cfgCls = 0, cfgSub = 0, cfgRows = null;
+async function pageSMarkCfg() {
+  loading();
+  try {
+    const classes = await ensureClasses();
+    if (!cfgCls && classes.length) cfgCls = classes[0].id;
+    const subs = await api('admin/subjects?class_id=' + cfgCls);
+    if (!subs.subjects.some(s => s.id === cfgSub)) cfgSub = subs.subjects.length ? subs.subjects[0].id : 0;
+    let html = hd('Marks Setup', 'Fixed total, components and conversion - per subject');
+    html += '<div class="card" style="padding:10px 12px"><label style="margin-top:0">Class</label><select id="cfc" style="margin:0">' + classes.map(c => '<option value="' + c.id + '"' + (c.id === cfgCls ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>' +
+      '<label>Subject</label><select id="cfs">' + subs.subjects.map(s => '<option value="' + s.id + '"' + (s.id === cfgSub ? ' selected' : '') + '>' + esc(s.name) + ' (' + esc(s.code) + ')</option>').join('') + '</select></div><div id="cfgbody"></div>';
+    $app.innerHTML = html + bnavFor('');
+    document.getElementById('cfc').onchange = e => { cfgCls = parseInt(e.target.value); cfgSub = 0; cfgRows = null; pageSMarkCfg(); };
+    document.getElementById('cfs').onchange = e => { cfgSub = parseInt(e.target.value); cfgRows = null; pageSMarkCfg(); };
+    const body = document.getElementById('cfgbody');
+    if (!cfgSub) { body.innerHTML = '<div class="card"><div class="empty">Add a subject first in Students &amp; Subjects.</div></div>'; return; }
+    const d = await api('admin/subject-mark-config?subject_id=' + cfgSub);
+    if (!cfgRows) { const src = d.config || d.sample; cfgRows = { total: src.total !== undefined ? src.total : src.internal_total, convert_to: src.convert_to || null, components: src.components.map(c => ({ id: c.id || '', name: c.name, max: c.max, entry_max: c.entry_max || '', type: c.type || 'manual' })) }; }
+    renderCfg(body, d);
+  } catch (e) { $app.innerHTML = hd('Marks Setup') + errPage(e) + bnavFor(''); }
+}
+function cfgBalance() { const r = cfgRows; return Math.round(((Number(r.total) || 0) - r.components.reduce((a, c) => a + (Number(c.max) || 0), 0)) * 100) / 100; }
+function renderCfg(body, d) {
+  const has = !!d.config, r = cfgRows, bal = cfgBalance();
+  body.innerHTML = '<div class="card"><h3 style="margin-top:0">' + (has ? 'Current setup' : 'Sample setup - adjust and save to apply') + '</h3>' +
+    '<div class="row" style="gap:10px"><div style="flex:1"><label>Fixed total (out of)</label><input id="cftotal" type="number" step="0.5" min="1" value="' + r.total + '"></div><div style="flex:1"><label>Convert to (e.g. 75)</label><input id="cfconv" type="number" step="0.5" min="1" value="' + (r.convert_to || '') + '" placeholder="No conversion"></div></div>' +
+    '<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Component</th><th>Weight</th><th>Entry max</th><th>Type</th><th></th></tr></thead><tbody>' +
+    r.components.map((c, i) => '<tr><td><input data-cf="name|' + i + '" value="' + esc(c.name) + '" style="margin:0;min-width:120px"></td><td><input data-cf="max|' + i + '" type="number" step="0.5" min="0" value="' + c.max + '" style="margin:0;width:76px"></td><td><input data-cf="entry_max|' + i + '" type="number" min="1" value="' + (c.entry_max || '') + '" placeholder="' + (c.type === 'attendance' ? 'auto' : c.max) + '" style="margin:0;width:76px"></td><td><select data-cf="type|' + i + '" style="margin:0;min-width:112px"><option value="manual"' + (c.type !== 'attendance' ? ' selected' : '') + '>Manual</option><option value="attendance"' + (c.type === 'attendance' ? ' selected' : '') + '>Attendance</option></select></td><td><button class="iconbtn" data-cfrm="' + i + '">&#10006;</button></td></tr>').join('') +
+    '</tbody></table></div>' +
+    '<button class="btn ghost sm" id="cfadd" style="margin-top:8px">+ Add component</button>' +
+    '<div id="cfbal" style="margin-top:10px;font-weight:700;color:' + (Math.abs(bal) < 0.001 ? 'var(--ok)' : 'var(--bad)') + '">' + (Math.abs(bal) < 0.001 ? 'Components add up exactly to ' + (Number(r.total) || 0) + '.' : 'Balance remaining: ' + bal + ' - components must add up to the fixed total') + '</div>' +
+    '<div id="cfmsg"></div><div class="row" style="gap:8px;margin-top:10px"><button class="btn" id="cfsave" style="margin:0">Save setup</button>' + (has ? '<button class="btn ghost" id="cfdel" style="margin:0;color:var(--bad)">Remove setup</button>' : '') + '</div>' +
+    '<div class="muted" style="margin-top:10px">Weight is the share of the fixed total. Entry max is what staff type in; it converts to the weight. Attendance type fills from marked hours. Saved marks and generated results are never changed by editing this setup.</div></div>';
+  body.querySelectorAll('[data-cf]').forEach(inp => inp.oninput = () => { const [k, i] = inp.dataset.cf.split('|'); const c = cfgRows.components[Number(i)]; if (k === 'name') c.name = inp.value; else if (k === 'max') c.max = inp.value; else if (k === 'entry_max') c.entry_max = inp.value; else c.type = inp.value; refreshCfgBal(); });
+  document.getElementById('cftotal').oninput = e => { cfgRows.total = e.target.value; refreshCfgBal(); };
+  document.getElementById('cfconv').oninput = e => { cfgRows.convert_to = e.target.value === '' ? null : Number(e.target.value); };
+  document.getElementById('cfadd').onclick = () => { cfgRows.components.push({ id: '', name: 'Component ' + (cfgRows.components.length + 1), max: 0, entry_max: '', type: 'manual' }); renderCfg(body, d); };
+  body.querySelectorAll('[data-cfrm]').forEach(b => b.onclick = () => { cfgRows.components.splice(Number(b.dataset.cfrm), 1); renderCfg(body, d); });
+  document.getElementById('cfsave').onclick = async () => {
+    const msg = document.getElementById('cfmsg');
+    const comps = cfgRows.components.map(c => ({ ...(c.id ? { id: c.id } : {}), name: String(c.name).trim(), max: Number(c.max) || 0, ...(c.entry_max ? { entry_max: Number(c.entry_max) } : {}), type: c.type === 'attendance' ? 'attendance' : 'manual' }));
+    try { await api('admin/subject-mark-config', { method: 'POST', body: { subject_id: cfgSub, internal_total: Number(cfgRows.total), convert_to: cfgRows.convert_to, components: comps } }); cfgRows = null; msg.innerHTML = '<div class="ok">Saved. Existing marks stay as they are.</div>'; setTimeout(pageSMarkCfg, 700); } catch (e) { msg.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
+  };
+  const del = document.getElementById('cfdel');
+  if (del) del.onclick = async () => { if (!confirm('Remove this setup? The subject goes back to the default CIA / Assignment columns. Saved marks stay as they are.')) return; try { await api('admin/subject-mark-config?subject_id=' + cfgSub, { method: 'DELETE' }); cfgRows = null; pageSMarkCfg(); } catch (e) { document.getElementById('cfmsg').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; } };
+}
+function refreshCfgBal() { const el = document.getElementById('cfbal'); if (!el) return; const bal = cfgBalance(); el.style.color = Math.abs(bal) < 0.001 ? 'var(--ok)' : 'var(--bad)'; el.textContent = Math.abs(bal) < 0.001 ? 'Components add up exactly to ' + (Number(cfgRows.total) || 0) + '.' : 'Balance remaining: ' + bal + ' - components must add up to the fixed total'; }
+
+let corrCls = 0;
+async function pageSCorrections() {
+  loading();
+  try {
+    const classes = await ensureClasses();
+    if (!corrCls && classes.length) corrCls = classes[0].id;
+    const list = await api('admin/attendance-corrections');
+    const canDecide = rank() >= 3, isStaffRole = USER.role === 'staff';
+    let html = hd('Attendance Corrections', canDecide ? 'Review and decide staff requests' : 'Ask the ' + roleLabel() + ' to approve a change');
+    if (isStaffRole) {
+      html += '<div class="card"><h3 style="margin-top:0">New request</h3><p class="muted" style="margin-top:0">For one entry already marked. After the ' + esc(roleLabel()) + ' approves, you can change that one entry.</p>' +
+        '<label>Class</label><select id="crcl">' + classes.map(c => '<option value="' + c.id + '"' + (c.id === corrCls ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>' +
+        '<div class="row" style="gap:10px"><div style="flex:1"><label>Date</label><input id="crd" type="date" value="' + istToday() + '"></div><div style="width:110px"><label>Hour</label><select id="crh">' + Array.from({ length: Math.max(periodCount(), 8) }, (_, i) => i + 1).map(h => '<option value="' + h + '">Hour ' + h + '</option>').join('') + '</select></div></div>' +
+        '<button class="btn ghost sm" id="crload">Load marked students</button><div id="crpick"></div></div>';
+    }
+    html += '<h3 style="margin:14px 4px 8px">' + (canDecide ? 'All requests' : 'My requests') + '</h3><div id="crlist">' + corrListHtml(list.corrections, canDecide) + '</div>';
+    $app.innerHTML = html + bnavFor('');
+    wireCorrList(canDecide);
+    if (isStaffRole) {
+      document.getElementById('crcl').onchange = e => { corrCls = parseInt(e.target.value); };
+      document.getElementById('crload').onclick = async () => {
+        const pick = document.getElementById('crpick');
+        pick.innerHTML = '<div class="muted" style="margin-top:8px">Loading...</div>';
+        try {
+          const r = await api('admin/roster?class_id=' + val('crcl') + '&date=' + val('crd') + '&hour=' + val('crh'));
+          const marked = r.students.filter(s => s.status);
+          pick.innerHTML = !r.subject ? '<div class="err" style="margin-top:8px">No subject in this slot.</div>' :
+            (!marked.length ? '<div class="muted" style="margin-top:8px">Nothing marked for this date and hour yet.</div>' :
+              '<label>Student</label><select id="crstu">' + marked.map(s => '<option value="' + s.id + '">' + esc(s.name) + ' (' + esc(s.reg_no) + ') - ' + esc(s.status) + '</option>').join('') + '</select>' +
+              field('crwhy', 'Reason', 'text', 'placeholder="Why should this entry change?"') +
+              '<div id="crmsg"></div><button class="btn" id="crsend">Send request</button>');
+          const send = document.getElementById('crsend');
+          if (send) send.onclick = async () => {
+            const m = document.getElementById('crmsg');
+            try { await api('admin/attendance-corrections', { method: 'POST', body: { student_id: Number(val('crstu')), date: val('crd'), hour: Number(val('crh')), reason: val('crwhy') } }); m.innerHTML = '<div class="ok">Request sent to the ' + esc(roleLabel()) + '.</div>'; setTimeout(pageSCorrections, 800); } catch (e) { m.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
+          };
+        } catch (e) { pick.innerHTML = '<div class="err" style="margin-top:8px">' + esc(e.message) + '</div>'; }
+      };
+    }
+  } catch (e) { $app.innerHTML = hd('Attendance Corrections') + errPage(e) + bnavFor(''); }
+}
+function corrListHtml(rows, canDecide) {
+  if (!rows.length) return '<div class="card"><div class="empty">No requests yet.</div></div>';
+  const pill = s => s === 'pending' ? '<span class="pill warn">Pending</span>' : s === 'approved' ? '<span class="pill ok">Approved</span>' : s === 'denied' ? '<span class="pill bad">Denied</span>' : '<span class="pill info">Applied</span>';
+  return rows.map(c => '<div class="card"><div class="row" style="align-items:flex-start"><div style="flex:1"><b>' + esc(c.student) + '</b> <span class="muted">' + esc(c.reg_no) + ' &middot; ' + esc(c.class_name) + '</span>' +
+    '<div class="muted" style="margin-top:4px">' + fmtDate(c.date) + ' &middot; Hour ' + c.hour + (c.subject ? ' &middot; ' + esc(c.subject) : '') + '</div>' +
+    (c.reason ? '<div style="margin-top:4px;font-size:13px">' + esc(c.reason) + '</div>' : '') +
+    '<div class="muted" style="margin-top:4px">by ' + esc(c.requested_by_name || '') + (c.decided_by_name ? ' &middot; decided by ' + esc(c.decided_by_name) : '') + '</div></div>' + pill(c.status) + '</div>' +
+    '<div class="row" style="gap:8px;margin-top:8px" data-row="' + c.id + '">' +
+    (canDecide && c.status === 'pending' ? '<button class="btn sm" data-approve="' + c.id + '" style="margin:0">Approve</button><button class="btn ghost sm" data-deny="' + c.id + '" style="margin:0;color:var(--bad)">Deny</button>' : '') +
+    ((c.status === 'approved' || (canDecide && c.status !== 'applied')) ? '<select data-newst="' + c.id + '" style="margin:0;flex:1"><option value="present">Present</option><option value="absent">Absent</option><option value="od">On duty</option><option value="leave">Leave</option></select><button class="btn sm" data-apply="' + c.id + '" style="margin:0">Change entry</button>' : '') +
+    '</div></div>').join('');
+}
+function wireCorrList(canDecide) {
+  document.querySelectorAll('[data-approve]').forEach(b => b.onclick = async () => { try { await api('admin/attendance-correction-decide', { method: 'POST', body: { id: Number(b.dataset.approve), action: 'approve' } }); pageSCorrections(); } catch (e) { alert(e.message); } });
+  document.querySelectorAll('[data-deny]').forEach(b => b.onclick = async () => { try { await api('admin/attendance-correction-decide', { method: 'POST', body: { id: Number(b.dataset.deny), action: 'deny' } }); pageSCorrections(); } catch (e) { alert(e.message); } });
+  document.querySelectorAll('[data-apply]').forEach(b => b.onclick = async () => { const st = document.querySelector('[data-newst="' + b.dataset.apply + '"]').value; try { await api('admin/attendance-correct', { method: 'POST', body: { id: Number(b.dataset.apply), status: st } }); pageSCorrections(); } catch (e) { alert(e.message); } });
+}
+
+let rangeCls = 0, rangeStu = 0;
+async function pageSAttRange() {
+  loading();
+  try {
+    const classes = await ensureClasses();
+    if (!rangeCls && classes.length) rangeCls = classes[0].id;
+    const studs = await api('admin/students?class_id=' + rangeCls);
+    if (!studs.students.some(s => s.id === rangeStu)) rangeStu = studs.students.length ? studs.students[0].id : 0;
+    let html = hd('Attendance Search', 'Date-range attendance for one student');
+    html += '<div class="card"><label>Class</label><select id="rgcl">' + classes.map(c => '<option value="' + c.id + '"' + (c.id === rangeCls ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>' +
+      '<label>Student</label><select id="rgstu">' + studs.students.map(s => '<option value="' + s.id + '"' + (s.id === rangeStu ? ' selected' : '') + '>' + esc(s.name) + ' (' + esc(s.reg_no) + ')</option>').join('') + '</select>' +
+      '<div class="row" style="gap:10px"><div style="flex:1"><label>From</label><input id="rgfrom" type="date" value="' + istToday().slice(0, 8) + '01"></div><div style="flex:1"><label>To</label><input id="rgto" type="date" value="' + istToday() + '"></div></div>' +
+      '<button class="btn" id="rggo">Search</button></div><div id="rngout"></div>';
+    $app.innerHTML = html + bnavFor('');
+    document.getElementById('rgcl').onchange = e => { rangeCls = parseInt(e.target.value); rangeStu = 0; pageSAttRange(); };
+    document.getElementById('rgstu').onchange = e => { rangeStu = parseInt(e.target.value); };
+    document.getElementById('rggo').onclick = async () => {
+      const out = document.getElementById('rngout');
+      out.innerHTML = '<div class="muted">Loading...</div>';
+      try {
+        const r = await api('admin/attendance-range?student_id=' + val('rgstu') + '&from=' + val('rgfrom') + '&to=' + val('rgto'));
+        const rulePill = r.rule ? (r.rule === 'Redo' ? '<span class="pill bad">Redo</span>' : '<span class="pill warn">Continuation</span>') : '';
+        out.innerHTML = '<div class="card"><h3 style="margin-top:0">' + esc(r.student.name) + ' <span class="muted" style="font-weight:400">' + esc(r.student.class_name) + '</span> ' + rulePill + '</h3>' +
+          '<div class="stat3"><div><b>' + (r.pct === null ? '--' : r.pct + '%') + '</b><span>ATTENDANCE</span></div><div><b>' + r.present + '</b><span>PRESENT HRS</span></div><div><b>' + r.total + '</b><span>MARKED HRS</span></div></div>' +
+          '<div class="muted">' + esc(r.basis) + (r.thresholds.continuation_below ? ' &middot; limits set by ' + esc(roleLabel()) + ': below ' + r.thresholds.continuation_below + '% continuation' + (r.thresholds.redo_below ? ', below ' + r.thresholds.redo_below + '% redo' : '') : '') + '</div></div>' +
+          (r.subjects.length ? '<div class="card"><h3>Subject-wise (hours)</h3><table class="tbl"><thead><tr><th>Subject</th><th>Present</th><th>Marked</th><th>% of marked</th></tr></thead><tbody>' + r.subjects.map(x => '<tr><td>' + esc(x.subject) + ' <span class="muted">' + esc(x.code) + '</span></td><td>' + x.present + '</td><td>' + x.total + '</td><td><b>' + (x.pct === null ? '--' : x.pct + '%') + '</b></td></tr>').join('') + '</tbody></table></div>' : '<div class="card"><div class="empty">No marked attendance in this range.</div></div>') +
+          (r.days.length ? '<div class="card"><h3>Day-wise (same hours, grouped by date)</h3><table class="tbl"><thead><tr><th>Date</th><th>Present</th><th>Marked</th><th>% of marked</th></tr></thead><tbody>' + r.days.map(x => '<tr><td>' + fmtDate(x.date) + '</td><td>' + x.present + '</td><td>' + x.total + '</td><td><b>' + (x.pct === null ? '--' : x.pct + '%') + '</b></td></tr>').join('') + '</tbody></table></div>' : '');
+      } catch (e) { out.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
+    };
+  } catch (e) { $app.innerHTML = hd('Attendance Search') + errPage(e) + bnavFor(''); }
+}
+
+let repCls = 0;
+async function pageSReports() {
+  loading();
+  try {
+    const classes = await ensureClasses();
+    if (!repCls && classes.length) repCls = classes[0].id;
+    let html = hd('Reports', 'Print-ready Excel and PDF with filters');
+    html += '<div class="card"><div class="row" style="gap:10px"><div style="flex:1"><label>Report</label><select id="rpkind"><option value="attendance">Attendance</option><option value="marks">Marks</option></select></div>' +
+      '<div style="flex:1"><label>Format</label><select id="rpfmt"><option value="xlsx">Excel (.xlsx)</option><option value="pdf">PDF</option></select></div></div>' +
+      '<label>Class</label><select id="rpcl"><option value="">All my classes</option>' + classes.map(c => '<option value="' + c.id + '"' + (c.id === repCls ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>' +
+      '<div class="row" style="gap:10px"><div style="flex:1"><label>Semester</label><input id="rpsem" type="number" min="1" max="12" placeholder="Any"></div><div style="flex:1"><label>Year</label><input id="rpyr" type="number" min="1" max="6" placeholder="Any"></div></div>' +
+      field('rpcode', 'Subject code', 'text', 'placeholder="e.g. CS101 (optional)"') +
+      field('rpreg', 'Register number', 'text', 'placeholder="Optional"') +
+      field('rpname', 'Student name', 'text', 'placeholder="Optional"') +
+      '<div id="rpmsg"></div><button class="btn" id="rpgo">Download report</button></div>' +
+      '<div class="card muted">Attendance report: one sheet per class with subject-wise and overall percentages of marked hours. Marks report: one section per subject with each component column and the internal total. Percentages count marked hours only; unmarked entries stay separate.</div>';
+    $app.innerHTML = html + bnavFor('');
+    document.getElementById('rpcl').onchange = e => { repCls = parseInt(e.target.value) || 0; };
+    document.getElementById('rpgo').onclick = async () => {
+      const m = document.getElementById('rpmsg'); m.innerHTML = '<div class="muted">Preparing...</div>';
+      const qs = ['kind=' + val('rpkind'), 'format=' + val('rpfmt')];
+      if (val('rpcl')) qs.push('class_id=' + val('rpcl'));
+      if (val('rpsem')) qs.push('semester=' + val('rpsem'));
+      if (val('rpyr')) qs.push('year=' + val('rpyr'));
+      if (val('rpcode')) qs.push('code=' + encodeURIComponent(val('rpcode')));
+      if (val('rpreg')) qs.push('reg_no=' + encodeURIComponent(val('rpreg')));
+      if (val('rpname')) qs.push('name=' + encodeURIComponent(val('rpname')));
+      try {
+        const res = await fetch('/api/admin/report?' + qs.join('&'), { headers: { Authorization: 'Bearer ' + TOKEN } });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Report failed');
+        const blob = await res.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = 'report-' + val('rpkind') + '.' + val('rpfmt'); document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000); m.innerHTML = '<div class="ok">Downloaded.</div>';
+      } catch (e) { m.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
+    };
+  } catch (e) { $app.innerHTML = hd('Reports') + errPage(e) + bnavFor(''); }
+}
+
 window.addEventListener('hashchange',route);
 setTimeout(()=>{const sp=document.getElementById('splash');if(sp){sp.style.pointerEvents='none';sp.style.opacity='0';setTimeout(()=>sp.remove(),550);}},1600);
 route();
+
