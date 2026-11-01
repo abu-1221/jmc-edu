@@ -32,9 +32,10 @@ function applyBrand() {
   const lp = document.querySelector('.loginhero p'); if (lp) lp.textContent = brandFull();
   document.querySelectorAll('.footer-note').forEach(f => { f.textContent = BRAND.app_name + ' \u00b7 ' + BRAND.college_name; });
 }
-fetch('/api/public/branding').then(r => r.ok ? r.json() : null).then(b => { if (b) { BRAND = b; localStorage.setItem('et_brand', JSON.stringify(b)); applyBrand(); } }).catch(() => {});
+fetch('/api/public/branding', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(b => { if (b) { BRAND = b; localStorage.setItem('et_brand', JSON.stringify(b)); applyBrand(); } }).catch(() => {});
 applyBrand();
 const TT = () => (BRAND.timetable || { day_orders: 6, periods: 10, period_minutes: 75 });
+const periodTime = (h) => { const t0 = TT().start, mins = Number(TT().period_minutes) || 0; if (!t0 || !mins) return ''; const [H, M] = t0.split(':').map(Number); const s = H * 60 + M + (h - 1) * mins, f = v => String(Math.floor(v / 60) % 24).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); return f(s) + ' - ' + f(s + mins); };
 const dayCount = () => Number(TT().day_orders) || 6;
 const periodCount = () => Number(TT().periods) || 10;
 const roleLabel = () => BRAND.admin_role_label || 'Director';
@@ -270,7 +271,7 @@ const RES_TOPICS=[
  ['attm','Attendance Mark','Out of 3 from your attendance','&#9745;'],
  ['libm','Library Mark','Out of 1','&#128218;'],
  ['prac','Practical Marks','Lab / practice scores','&#9878;'],
- ['int','Internal Total','Final internal out of 25','&#128202;'],
+ ['int','Internal Total','Final internal, subject-wise totals','&#128202;'],
  ['sem','Semester Result','External marks and pass status','&#127891;'],
  ['full','Full Internal Table','All components, subject-wise','&#9783;']
 ];
@@ -332,7 +333,11 @@ async function pageResultTopic(key){
       html+='<div class="card" style="border:2px solid var(--brand)"><div class="row"><b>Semester summary</b></div><div class="stat3"><div><b>'+d.subjects.length+'</b><span>SUBJECTS</span></div><div><b style="color:var(--ok)">'+passed+'</b><span>PASS</span></div><div><b style="color:var(--bad)">'+(pub.length-passed)+'</b><span>FAIL / PEND</span></div></div></div>';
       html+=card('<h3>External &middot; out of '+c.external_max+' &middot; pass '+c.external_pass+'</h3>'+(pub.length?d.subjects.filter(s=>s.external!==null).map(s=>'<div class="titem"><b>'+esc(s.name)+'<span>Internal '+(s.internal===null?'--':s.internal.toFixed(2))+'/25 &middot; Total '+(s.combined===null?'--':s.combined.toFixed(2))+'/100</span></b><span style="font-weight:800">'+s.external+' / '+c.external_max+'</span>'+chipFor(s.pass?'pass':'fail')+'</div>').join(''):'<div class="empty">Semester results are not published yet.</div>'));
     } else if(key==='full'){
-      html+='<div class="card muted" style="margin-bottom:0">CA tests convert /10 (70 &rarr; 7). Two assignments 3+3, attendance '+c.attendance_weight+', library '+c.library_weight+'. Internal pass: '+c.internal_pass+' / 25.</div>';
+      const anyLegacy=d.subjects.some(s=>!s.mark_config),anyCfg=d.subjects.some(s=>s.mark_config);
+      let note='';
+      if(anyLegacy)note+='Legacy subjects: CA tests convert /10 (70 &rarr; 7), two assignments 3+3, attendance '+c.attendance_weight+', library '+c.library_weight+', internal pass '+c.internal_pass+' / 25.';
+      if(anyCfg)note+=(note?' ':'')+'Configured subjects follow the per-subject setup saved by the '+esc(roleLabel())+'; each card shows its own fixed total and conversion.';
+      if(note)html+='<div class="card muted" style="margin-bottom:0">'+note+'</div>';
       html+=d.subjects.map((s,i)=>{
         const a1=s.marks['Assignment 1'],a2=s.marks['Assignment 2'];
         if(s.mark_config){
@@ -615,24 +620,23 @@ async function pageTimetable(){
     const d=await api('college/timetable');
     const att=await api('student/attendance');
     const todayOrder=att.dayOrder||null;
-    if(!ttDay)ttDay=todayOrder||1;
     const dbase=new Date(istToday()+'T12:00:00');
     const tnum=((dbase.getDay()+6)%7)+1;
     const dlab=n=>{const dd=new Date(dbase);dd.setDate(dd.getDate()+((n-tnum+7)%7));return dd.getDate()+' '+dd.toLocaleDateString('en-GB',{month:'short'});};
-    let html=hd('Time Table','Day-order wise periods');
-    html+='<div class="tabs daytabs">'+dayTabs(d.periods).map(n=>'<div class="tab'+(ttDay===n?' on':'')+(n===todayOrder?' today':'')+'" data-ttd="'+n+'"><div>Day '+n+'</div><div class="dtd">'+dlab(n)+'</div></div>').join('')+'</div>';
-    const periods=d.periods.filter(p=>p.weekday===ttDay);
-    html+='<div class="scards">'+(periods.length?periods.map((p,i)=>'<div class="scard '+acc(i)+'"><div class="top">&#128218; '+esc(p.subject)+'</div><div class="body">'+
-      '<div class="row"><span class="chip">Hour '+p.hour+'</span><span class="muted">'+esc(p.code)+'</span></div>'+
-      '<div class="frow" style="margin-top:10px">'+(p.photo_url?'<img class="staff-photo" src="'+esc(p.photo_url)+'" alt="" referrerpolicy="no-referrer">':'<div class="staff-photo" style="display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--brand)">'+initial(p.staff||'?')+'</div>')+'<div style="flex:1"><b style="font-size:13.5px">'+esc(p.staff||'Staff not assigned')+'</b><div class="muted">'+esc(p.staff_title||'')+'</div></div></div>'+
-      (p.syllabus?'<div class="muted" style="margin-top:9px;white-space:pre-wrap">'+esc(p.syllabus.length>140?p.syllabus.slice(0,140)+'...':p.syllabus)+'</div>':'')+
-      '</div></div>').join(''):'<div class="card"><div class="empty">No periods on Day '+ttDay+'.</div></div>')+'</div>';
+    const days=dayTabs(d.periods);
+    const maxHour=Math.max(periodCount(),...d.periods.map(p=>p.hour),0);
+    const mins=Number(TT().period_minutes)||0;
+    const cell=(n,h)=>d.periods.find(p=>p.weekday===n&&p.hour===h);
+    let html=hd('Time Table','Day-order x hour'+(mins?' · '+mins+' min per period':''));
+    html+='<div class="card" style="padding:10px 8px"><div class="tblwrap"><table class="mg" style="min-width:'+(120+days.length*96)+'px"><thead><tr><th class="nm">Hour</th>'+days.map(n=>'<th'+(n===todayOrder?' style="background:#e0e7ff"':'')+'>Day '+n+'<br><span class="mx">'+dlab(n)+(n===todayOrder?' · today':'')+'</span></th>').join('')+'</tr></thead><tbody>'+
+      Array.from({length:maxHour},(_,i)=>i+1).map(h=>'<tr><td class="nm"><b>Hour '+h+'</b>'+(periodTime(h)?'<br><span class="muted" style="font-size:10.5px">'+periodTime(h)+'</span>':'')+'</td>'+days.map(n=>{const p=cell(n,h);return '<td>'+(p?'<b style="font-size:12px">'+esc(p.subject)+'</b><br><span class="muted" style="font-size:10.5px">'+esc(p.code)+(p.staff?' &middot; '+esc(p.staff):'')+'</span>':'<span class="muted">-</span>')+'</td>'}).join('')+'</tr>').join('')+
+      '</tbody></table></div><div class="muted" style="margin-top:6px;font-size:11px">Swipe sideways for all day orders.</div></div>';
     const dates=(d.dayOrders||[]).slice(0,10);
     if(dates.length)html+='<div class="card"><h3>Special day orders</h3>'+dates.map(x=>srow(fmtDate(x.date),'Day '+x.day_order)).join('')+'</div>';
     $app.innerHTML=html+bnavFor('');
-    document.querySelectorAll('[data-ttd]').forEach(t=>t.onclick=()=>{ttDay=Number(t.getAttribute('data-ttd'));pageTimetable();});
   } catch(e){ $app.innerHTML=hd('Time Table')+errPage(e)+bnavFor(''); }
 }
+
 /* ================= STAFF ================= */
 let CLASSES=[];
 async function ensureClasses(){ if(!CLASSES.length){ CLASSES=(await api('admin/classes')).classes; } return CLASSES; }
@@ -1196,6 +1200,16 @@ async function pageALogic(){
       field('ip','Internal pass mark /25','number','min="0" max="25" value="'+esc(s.internal_pass)+'"')+
       field('ep','External pass mark /'+esc(s.external_max||75),'number','min="0" max="75" value="'+esc(s.external_pass)+'"')+
       '<button class="btn" id="savepolicy">Save marking policy</button></div>';
+    html+='<div class="card"><h3>Day order &amp; periods</h3><p class="muted">Timetable structure for every class. Existing entries outside new limits stay visible. Start time adds clock times to timetables.</p>'+
+      field('dcount','Day orders per week','number','min="1" max="7" value="'+esc(s.day_order_count||'')+'" placeholder="e.g. 6"')+
+      field('pday','Periods per day','number','min="1" max="10" value="'+esc(s.periods_per_day||'')+'" placeholder="e.g. 8"')+
+      field('pmins','Minutes per period','number','min="15" max="240" value="'+esc(s.period_minutes||'')+'" placeholder="e.g. 75"')+
+      field('dstart','First period start time (optional)','text','value="'+esc(s.day_start_time||'')+'" placeholder="e.g. 08:45"')+
+      '<button class="btn" id="saveday">Save day setup</button></div>';
+    html+='<div class="card"><h3>Attendance review limits</h3><p class="muted">Optional. Below the continuation limit a student is flagged Continuation; below the redo limit, Redo. Empty means no flag.</p>'+
+      field('contb','Continuation below %','number','min="1" max="100" step="0.5" value="'+esc(s.attendance_continuation_below||'')+'" placeholder="Empty - no flag"')+
+      field('redob','Redo below %','number','min="1" max="100" step="0.5" value="'+esc(s.attendance_redo_below||'')+'" placeholder="Empty - no flag"')+
+      '<div class="row" style="gap:8px"><button class="btn" id="savelimits" style="margin:0;flex:1;white-space:nowrap">Save limits</button><button class="btn ghost" id="clearlimits" style="margin:0;flex:1;color:var(--bad)">Clear</button></div></div>';
     html+='<div class="card"><h3>College identity</h3><p class="muted">Shown on the sign-in page, splash screen, receipts, ID cards and reports - for this college or any college you sell this app to. Changes apply to web and the app together.</p>'+
       field('appname','App name','text','value="'+esc(s.app_name||BRAND.app_name)+'" placeholder="e.g. JMC EDU"')+
       field('collegename','College name','text','value="'+esc(s.college_name||BRAND.college_name)+'" placeholder="e.g. Jamal Mohamed College"')+
@@ -1211,6 +1225,9 @@ async function pageALogic(){
     document.getElementById('saveleaders').onclick=()=>save({principal_name:val('principal'),vice_principal_name:val('vice'),college_calendar_info:val('collegeInfo')});
     document.getElementById('savebrand').onclick=async()=>{await save({app_name:val('appname'),college_name:val('collegename'),college_tagline:val('collegetag'),college_place:val('collegeplace')});const b=await fetch('/api/public/branding',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);if(b){BRAND=b;localStorage.setItem('et_brand',JSON.stringify(b));applyBrand();}};
     document.getElementById('savepay').onclick=()=>save({upi_id:val('upi'),payee_name:val('payee'),exam_fee_note:val('note')});
+    document.getElementById('saveday').onclick=async()=>{await save({day_order_count:val('dcount'),periods_per_day:val('pday'),period_minutes:val('pmins'),day_start_time:val('dstart')});const b=await fetch('/api/public/branding',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);if(b){BRAND=b;localStorage.setItem('et_brand',JSON.stringify(b));applyBrand();}};
+    document.getElementById('savelimits').onclick=()=>save({attendance_continuation_below:val('contb'),attendance_redo_below:val('redob')});
+    document.getElementById('clearlimits').onclick=()=>save({attendance_continuation_below:'',attendance_redo_below:''});
   } catch(e){ $app.innerHTML=hd('Marking Logic')+errPage(e)+bnavFor(''); }
 }
 async function pageAStudents(){
@@ -1759,6 +1776,7 @@ function renderCfg(body, d) {
   const has = !!d.config, r = cfgRows, bal = cfgBalance();
   body.innerHTML = '<div class="card"><h3 style="margin-top:0">' + (has ? 'Current setup' : 'Sample setup - adjust and save to apply') + '</h3>' +
     '<div class="row" style="gap:10px"><div style="flex:1"><label>Fixed total (out of)</label><input id="cftotal" type="number" step="0.5" min="1" value="' + r.total + '"></div><div style="flex:1"><label>Convert to (e.g. 75)</label><input id="cfconv" type="number" step="0.5" min="1" value="' + (r.convert_to || '') + '" placeholder="No conversion"></div></div>' +
+    '<div class="row" style="gap:8px;align-items:flex-end;margin-top:6px"><div style="width:130px"><label style="margin-top:0">Components</label><input id="cfcount" type="number" min="1" max="12" value="' + r.components.length + '" style="margin:0"></div><button class="btn ghost sm" id="cfsplit" style="margin:0">Split total equally</button><span class="muted" style="font-size:11px">or set each weight yourself</span></div>' +
     r.components.map((c, i) => '<div style="border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px">' +
       '<div class="row" style="gap:8px;align-items:center"><input data-cf="name|' + i + '" value="' + esc(c.name) + '" placeholder="Component name" style="margin:0;flex:1"><button class="iconbtn" data-cfrm="' + i + '" title="Remove component">&#10006;</button></div>' +
       '<div class="row" style="gap:8px;margin-top:8px">' +
@@ -1772,6 +1790,8 @@ function renderCfg(body, d) {
     '<div class="muted" style="margin-top:10px">Weight is the share of the fixed total. Entry max is what staff type in; it converts to the weight. Attendance type fills from marked hours. Saved marks and generated results are never changed by editing this setup.</div></div>';
   body.querySelectorAll('[data-cf]').forEach(inp => inp.oninput = () => { const [k, i] = inp.dataset.cf.split('|'); const c = cfgRows.components[Number(i)]; if (k === 'name') c.name = inp.value; else if (k === 'max') c.max = inp.value; else if (k === 'entry_max') c.entry_max = inp.value; else c.type = inp.value; refreshCfgBal(); });
   document.getElementById('cftotal').oninput = e => { cfgRows.total = e.target.value; refreshCfgBal(); };
+  document.getElementById('cfcount').onchange = e => { let n = Math.max(1, Math.min(12, parseInt(e.target.value) || 1)); while (cfgRows.components.length < n) cfgRows.components.push({ id: '', name: 'Component ' + (cfgRows.components.length + 1), max: 0, entry_max: '', type: 'manual' }); if (cfgRows.components.length > n) cfgRows.components.length = n; renderCfg(body, d); };
+  document.getElementById('cfsplit').onclick = () => { const n = cfgRows.components.length; if (!n) return; const total = Number(cfgRows.total) || 0; const base = Math.floor((total / n) * 100) / 100; cfgRows.components.forEach(c => c.max = base); cfgRows.components[n - 1].max = Math.round((total - base * (n - 1)) * 100) / 100; renderCfg(body, d); };
   document.getElementById('cfconv').oninput = e => { cfgRows.convert_to = e.target.value === '' ? null : Number(e.target.value); };
   document.getElementById('cfadd').onclick = () => { cfgRows.components.push({ id: '', name: 'Component ' + (cfgRows.components.length + 1), max: 0, entry_max: '', type: 'manual' }); renderCfg(body, d); };
   body.querySelectorAll('[data-cfrm]').forEach(b => b.onclick = () => { cfgRows.components.splice(Number(b.dataset.cfrm), 1); renderCfg(body, d); });

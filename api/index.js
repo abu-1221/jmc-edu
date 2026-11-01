@@ -169,7 +169,7 @@ function scoreConfigured(mcfg, mm, aa) {
 function scoreForSubject(mcfg, cfg, mm, aa) { return mcfg ? scoreConfigured(mcfg, mm, aa) : scoreSubject(cfg, mm, aa); }
 /* multi-page, multi-section table PDF for print-ready reports */
 function makeTablePdf(sections) {
-  const pageW = 595, pageH = 842, margin = 34, fontSize = 8, rowH = 15;
+  const pageW = 842, pageH = 595, margin = 34, fontSize = 8, rowH = 15;
   const contents = [];
   for (const sec of sections) {
     const widths = sec.widths, totalW = widths.reduce((a, b) => a + b, 0);
@@ -202,7 +202,7 @@ function makeTablePdf(sections) {
   const pageIds = [];
   for (const content of contents) {
     const cont = obj('<< /Length ' + Buffer.byteLength(content) + ' >>\nstream\n' + content + 'endstream');
-    const page = obj('<< /Type /Page /Parent PAGES 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ' + font + ' 0 R >> >> /Contents ' + cont + ' 0 R >>');
+    const page = obj('<< /Type /Page /Parent PAGES 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 ' + font + ' 0 R >> >> /Contents ' + cont + ' 0 R >>');
     pageIds.push(page);
   }
   const pages = obj('<< /Type /Pages /Kids [' + pageIds.map(i => i + ' 0 R').join(' ') + '] /Count ' + pageIds.length + ' >>');
@@ -267,17 +267,17 @@ function makeXlsx(sheets) {
         if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"' + (style ? ' s="' + style + '"' : '') + '><v>' + v + '</v></c>';
         return '<c r="' + ref + '" t="inlineStr"' + (style ? ' s="' + style + '"' : '') + '><is><t xml:space="preserve">' + xe(v) + '</t></is></c>';
       }).join('');
-      return '<row r="' + (r + 1) + '">' + cells + '</row>';
+      return '<row r="' + (r + 1) + '"' + (r === s.headerRow ? ' ht="44" customHeight="1"' : '') + '>' + cells + '</row>';
     }).join('');
     const pane = s.headerRow !== undefined && s.headerRow !== null ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + (s.headerRow + 1) + '" topLeftCell="A' + (s.headerRow + 2) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : '';
-    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' + pane + (cols ? '<cols>' + cols + '</cols>' : '') + '<sheetData>' + rows + '</sheetData></worksheet>';
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' + pane + (cols ? '<cols>' + cols + '</cols>' : '') + '<sheetData>' + rows + '</sheetData><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
   });
   const files = [
     { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + sheets.map((s, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>' },
     { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
     { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + names.map((n, i) => '<sheet name="' + xe(n) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>' },
     { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map((s, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
-    { name: 'xl/styles.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF5B5BD6"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>' }
+    { name: 'xl/styles.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF5B5BD6"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>' }
   ];
   sheetXml.forEach((x, i) => files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: x }));
   return zipFiles(files);
@@ -466,7 +466,7 @@ module.exports = async (req, res) => {
 
     /* ----- public: college identity / branding (no login needed) ----- */
     if (route === 'public/branding' && req.method === 'GET') {
-      const rows = await sql`SELECT key,value FROM app_settings WHERE key IN ('app_name','college_name','college_tagline','college_place','admin_role_label','day_order_count','periods_per_day','period_minutes')`;
+      const rows = await sql`SELECT key,value FROM app_settings WHERE key IN ('app_name','college_name','college_tagline','college_place','admin_role_label','day_order_count','periods_per_day','period_minutes','day_start_time')`;
       const m = Object.fromEntries(rows.map(r => [r.key, r.value]));
       res.setHeader('Cache-Control', 'public, max-age=60');
       return json(res, 200, {
@@ -475,7 +475,7 @@ module.exports = async (req, res) => {
         college_tagline: m.college_tagline !== undefined ? m.college_tagline : '(Autonomous)',
         college_place: m.college_place || 'Tiruchirappalli',
         admin_role_label: m.admin_role_label || 'Director',
-        timetable: { day_orders: Number(m.day_order_count || 5), periods: Number(m.periods_per_day || 4), period_minutes: Number(m.period_minutes || 75) }
+        timetable: { day_orders: Number(m.day_order_count || 5), periods: Number(m.periods_per_day || 4), period_minutes: Number(m.period_minutes || 75), start: m.day_start_time || null }
       });
     }
 
@@ -942,7 +942,7 @@ module.exports = async (req, res) => {
         if(req.method==='GET'){const rows=await sql`SELECT key,value FROM app_settings ORDER BY key`;return json(res,200,{settings:Object.fromEntries(rows.map(r=>[r.key,r.value]))});}
         if(req.method==='POST'){
           const b=await readBody(req);
-          const allowed=['cia_weight','assignment_weight','attendance_weight','library_weight','cia_raw_max','cia_pass','internal_pass','external_pass','external_max','upi_id','payee_name','exam_fee_note','principal_name','vice_principal_name','college_calendar_info','app_name','college_name','college_tagline','college_place','admin_role_label','day_order_count','periods_per_day','period_minutes','attendance_continuation_below','attendance_redo_below'];
+          const allowed=['cia_weight','assignment_weight','attendance_weight','library_weight','cia_raw_max','cia_pass','internal_pass','external_pass','external_max','upi_id','payee_name','exam_fee_note','principal_name','vice_principal_name','college_calendar_info','app_name','college_name','college_tagline','college_place','admin_role_label','day_order_count','periods_per_day','period_minutes','day_start_time','attendance_continuation_below','attendance_redo_below'];
           const entries=Object.entries(b).filter(([k])=>allowed.includes(k));
           if(!entries.length)return json(res,400,{error:'No settings provided'});
           const merged=Object.fromEntries((await sql`SELECT key,value FROM app_settings`).map(r=>[r.key,r.value]));
@@ -954,6 +954,7 @@ module.exports = async (req, res) => {
             if(k==='day_order_count'&&(!/^\d$/.test(str)||Number(str)<1||Number(str)>7))return json(res,400,{error:'Day orders must be 1 to 7'});
             if(k==='periods_per_day'&&(!/^\d{1,2}$/.test(str)||Number(str)<1||Number(str)>10))return json(res,400,{error:'Periods per day must be 1 to 10'});
             if(k==='period_minutes'&&(!/^\d{2,3}$/.test(str)||Number(str)<15||Number(str)>240))return json(res,400,{error:'Period length must be 15 to 240 minutes'});
+            if(k==='day_start_time'&&str&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(str))return json(res,400,{error:'Invalid day start time (HH:MM)'});
             if((k==='attendance_continuation_below'||k==='attendance_redo_below')&&str&&(!/^\d{1,3}(\.\d{1,2})?$/.test(str)||Number(str)>100))return json(res,400,{error:'Invalid attendance threshold'});
             merged[k]=str;
           }
@@ -1615,7 +1616,7 @@ module.exports = async (req, res) => {
           const em = c.entry_max === undefined || c.entry_max === null || c.entry_max === '' ? null : Number(c.entry_max);
           if (em !== null && !(Number.isInteger(em) && em > 0 && em <= 1000)) return json(res, 400, { error: 'Entry max for ' + name + ' must be a whole number up to 1000' });
           const ty = c.type === 'attendance' ? 'attendance' : 'manual';
-          if (ty === 'manual' && em === null && !Number.isInteger(mx)) return json(res, 400, { error: 'Max for ' + name + ' must be a whole number, or give a whole-number entry max' });
+          if (ty === 'manual' && em === null && !(Number.isInteger(mx) || Math.abs(mx * 100 - Math.round(mx * 100)) < 1e-9)) return json(res, 400, { error: 'Max for ' + name + ' must have at most 2 decimals, or give a whole-number entry max' });
           sum += mx;
         }
         const balance = Math.round((total - sum) * 100) / 100;
@@ -1731,27 +1732,27 @@ module.exports = async (req, res) => {
           if (regRe) studs = studs.filter(s => (s.reg_no || '').toLowerCase().includes(regRe));
           if (!studs.length) continue;
           if (kind === 'attendance') {
-            const head = ['Roll No', 'Reg No', 'Student', ...subs.map(s => s.name + ' % (of marked hrs)'), 'Overall % (marked hrs)'];
+            const head = ['Roll No', 'Reg No', 'Student', ...subs.map(s => s.name + ' % (marked hrs)'), 'Overall % (marked hrs)'];
             const rows2 = [];
             studs.forEach(s => {
               const row = [s.roll_no || '', s.reg_no, s.name, ...subs.map(x => pctF(s.per[x.id] && s.per[x.id].att))];
               let pr = 0, tt = 0; subs.forEach(x => { const a = s.per[x.id] && s.per[x.id].att; if (a) { pr += a.present; tt += a.total; } });
               row.push(tt ? Math.round(pr / tt * 1000) / 10 : ''); rows2.push(row);
             });
-            const widths = [10, 14, 24, ...subs.map(() => 14), 10];
+            const widths = [11, 14, 22, ...subs.map(() => 26), 16];
             xlSheets.push({ name: cls.name.slice(0, 28), rows: [[cls.name + ' - Attendance'], ['Generated ' + today], [], head, ...rows2], widths, headerRow: 3, titleRows: [0] });
             pdfSections.push({ title: cls.name + ' - Attendance', subtitle: 'Generated ' + today, head, rows: rows2, widths });
           } else {
             for (const x of subs) {
               const comps = x.components ? x.components.filter(c => c.type !== 'attendance') : null;
               const colDefs = comps ? comps.map(c => ({ key: c.id, label: c.name + ' /' + (c.entry_max || c.max) })) : ASSESS.map(a => ({ key: a.key, label: a.short + (a.max ? ' /' + a.max : '') }));
-              const head = ['Roll No', 'Reg No', 'Student', ...colDefs.map(c => c.label), 'Att % (of marked)', 'Internal' + (x.internal_total ? ' /' + x.internal_total : ' /25'), 'Final'];
+              const head = ['Roll No', 'Reg No', 'Student', ...colDefs.map(c => c.label), 'Att % (marked)', 'Internal' + (x.internal_total ? ' /' + x.internal_total : ' /25'), 'Final'];
               const rows2 = [];
               studs.forEach(s => {
                 const p = s.per[x.id];
                 rows2.push([s.roll_no || '', s.reg_no, s.name, ...colDefs.map(c => p.marks[c.key] === undefined ? '' : p.marks[c.key]), pctF(p.att), p.internal === null ? '' : p.internal, x.submitted ? 'Generated' : 'Pending']);
               });
-              const widths = [10, 14, 24, ...colDefs.map(() => 12), 9, 12, 11];
+              const widths = [10, 14, 24, ...colDefs.map(() => 12), 14, 12, 11];
               xlSheets.push({ name: (cls.name + ' ' + x.name).slice(0, 28), rows: [[cls.name + ' - ' + x.name + ' - Marks'], ['Generated ' + today], [], head, ...rows2], widths, headerRow: 3, titleRows: [0] });
               pdfSections.push({ title: cls.name + ' - ' + x.name + ' - Marks', subtitle: 'Generated ' + today, head, rows: rows2, widths });
             }

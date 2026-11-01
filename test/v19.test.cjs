@@ -230,7 +230,7 @@ async function t(name, fn) { try { await fn(); results.push('PASS ' + name); } c
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(Buffer.from(await x.arrayBuffer()));
     assert(wb.worksheets.length >= 2, 'one sheet per class');
     const headRow = wb.worksheets[0].getRow(4);
-    assert(/of marked hrs/.test(String(headRow.getCell(5).value)), 'denominator labelled');
+    assert(/\(marked hrs\)/.test(String(headRow.getCell(5).value)), 'denominator labelled');
     const p = await call('admin', 'GET', 'admin/report?kind=marks&format=pdf&class_id=1', null, true);
     assert.equal(p.status, 200); const buf = Buffer.from(await p.arrayBuffer()); assert.equal(buf.subarray(0, 5).toString(), '%PDF-');
     const f = await call('admin', 'GET', 'admin/report?kind=attendance&format=xlsx&reg_no=99seed01', null, true);
