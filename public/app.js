@@ -42,11 +42,17 @@ const roleLabel = () => BRAND.admin_role_label || 'Director';
 const dayTabs = (periods) => { const mx = Math.max(dayCount(), ...((periods || []).map(p => p.weekday || 0))); return Array.from({ length: mx }, (_, i) => i + 1); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path, opts = {}) {
-  const res = await fetch('/api/' + path, {
-    method: opts.method || 'GET',
-    headers: { 'Content-Type': 'application/json', ...(TOKEN ? { Authorization: 'Bearer ' + TOKEN } : {}) },
-    body: opts.body ? JSON.stringify(opts.body) : undefined
-  });
+  let res;
+  try {
+    res = await fetch('/api/' + path, {
+      method: opts.method || 'GET',
+      headers: { 'Content-Type': 'application/json', ...(TOKEN ? { Authorization: 'Bearer ' + TOKEN } : {}) },
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      ...(typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(20000) } : {})
+    });
+  } catch (e) {
+    throw new Error('Could not reach the server. Check your connection and tap Retry.');
+  }
   if (res.status === 401) { logout(true); throw new Error('Please log in again'); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Something went wrong');
@@ -118,9 +124,9 @@ function drawerHTML(profile){
 }
 let drawerProfile=null;
 async function openDrawer(){
-  if(!drawerProfile){ try{ drawerProfile=(await api('me')).profile; }catch(e){ drawerProfile=null; } }
   $drawer.innerHTML=drawerHTML(drawerProfile);
   $drawer.classList.add('open'); $ovl.classList.add('open');
+  try{ drawerProfile=(await api('me')).profile; if($drawer.classList.contains('open')) $drawer.innerHTML=drawerHTML(drawerProfile); }catch(e){}
 }
 function closeDrawer(){ $drawer.classList.remove('open'); $ovl.classList.remove('open'); }
 function openSheet(html){ $sheet.innerHTML='<div class="grab"></div>'+html; $sheet.classList.add('open'); $ovl.classList.add('open'); }
