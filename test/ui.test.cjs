@@ -274,6 +274,23 @@ const out = []; const ok = (m) => { out.push('PASS ' + m); };
   for (const m of ['Staff Allotment', 'Marks Setup', 'Attendance Corrections', 'Attendance Search', 'Reports']) assert(moreTxt.includes(m), 'menu has ' + m);
   ok('More menu lists all five new pages');
 
+  // ---------- drawer regression (admin + superadmin roleLabel branch) ----------
+  const adm = await session('9000000004', 'Pass@123');
+  await go(adm, '#/s/home', '#app');
+  await adm.click('[data-menu]'); await new Promise(r => setTimeout(r, 700));
+  assert(await adm.$eval('#drawer', e => e.classList.contains('open')), 'admin drawer opens on tap');
+  assert((await adm.$eval('#drawer', e => e.innerText)).includes('User Management'), 'admin drawer shows super-admin/admin section (roleLabel branch)');
+  ok('admin drawer opens instantly and renders role sections');
+  await adm.evaluate(() => document.querySelector('#drawer [data-close]').click()); await new Promise(r => setTimeout(r, 300));
+  assert(!(await adm.$eval('#drawer', e => e.classList.contains('open'))), 'drawer closes');
+  ok('admin drawer closes');
+
+  const sup = await session('9000000005', 'Pass@123');
+  await go(sup, '#/s/home', '#app');
+  await sup.click('[data-menu]'); await new Promise(r => setTimeout(r, 700));
+  assert((await sup.$eval('#drawer', e => e.innerText)).includes('User Management'), 'superadmin drawer renders');
+  ok('superadmin drawer opens');
+
   const att = await session('9000000001', 'Pass@123'); await go(att, '#/att', '#app'); await new Promise(r => setTimeout(r, 600)); await shot(att, '17-student-attendance-grid');
   assert.deepEqual(errors, [], 'browser errors: ' + errors.join(' | ')); ok('no browser console / page errors');
   console.log(out.join('\n')); await browser.close(); server.close(); process.exit(0);

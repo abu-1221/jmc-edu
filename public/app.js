@@ -96,11 +96,11 @@ const BNAV_T=[{r:'s/home',i:'home',n:'Home'},{r:'s/mark',i:'mark',n:'Mark'},{r:'
 const bnavFor=(active)=>bnav(USER.role==='student'?BNAV_S:BNAV_T,active);
 function drawerHTML(profile){
   const nm=profile?.name||USER.name||'';
-  const roleLabel=USER.role==='student'?((profile?.class_name||'')+(profile?.reg_no?' · '+profile.reg_no:'')):roleName(USER.role);
+  const roleLbl=USER.role==='student'?((profile?.class_name||'')+(profile?.reg_no?' · '+profile.reg_no:'')):roleName(USER.role);
   const photo=profile?.photo_url;
   let h='<div class="dhead"><button class="x" data-close="1">&times;</button>'+
     '<div class="av">'+(photo?'<img src="'+esc(photo)+'" alt="">':initial(nm))+'</div>'+
-    '<div class="nm">'+esc(nm)+'</div><div class="rl">'+esc(roleLabel||'')+'</div></div><div class="dbody">';
+    '<div class="nm">'+esc(nm)+'</div><div class="rl">'+esc(roleLbl||'')+'</div></div><div class="dbody">';
   const item=(r,ic,t)=>'<a class="ditem" href="#/'+r+'"><span class="di">'+ICONS[ic]+'</span>'+esc(t)+'</a>';
   if(USER.role==='student'){
     h+='<div class="dsec">Academics</div>'+item('home','home','Home')+item('att','att','Attendance')+item('timetable','tt','Time Table')+item('result','res','Results & Marks')+item('exams','cal','Exams')+item('analytics','mark','My Analytics')+item('cgpa','sem','CGPA Calculator')+item('materials','lib','Study Materials')+item('announce','abs','Announcements')+item('quizzes','mark','Quizzes')+item('assignments','cal','Assignments')+item('progress','res','Progress Card')+item('idcard','fac','Digital ID Card');
