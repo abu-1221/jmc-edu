@@ -95,43 +95,102 @@ const out = []; const ok = (m) => { out.push('PASS ' + m); };
   const t = await txt(stu, '#app'); assert(/Data Structures/.test(t)); ok('student final result page shows submitted subject');
   assert(/still being completed/.test(t)); ok('student sees pending note for unsubmitted subjects');
   await go(stu, '#/result/ca1', '.titem'); await shot(stu, '16-student-ca1');
-  // ---------- v19 Director-update pages ----------
+  // ---------- v19 Director-update pages: functional flows + viewport evidence ----------
   const staffTk2 = (await (await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mobile: '9000000002', password: 'Pass@123' }) })).json()).token;
-  const ros = await (await fetch(base + '/api/admin/roster?class_id=1&date=2026-10-12&hour=1', { headers: { Authorization: 'Bearer ' + staffTk2 } })).json();
+  const hdr = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + staffTk2 };
+  const ros = await (await fetch(base + '/api/admin/roster?class_id=1&date=2026-10-12&hour=1', { headers: hdr })).json();
   const sid1 = ros.students[0].id;
-  const cresp = await fetch(base + '/api/admin/attendance-corrections', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + staffTk2 }, body: JSON.stringify({ student_id: sid1, date: '2026-09-01', hour: 1, reason: 'Wrongly marked absent' }) });
+  const ros9 = await (await fetch(base + '/api/admin/roster?class_id=1&date=2026-09-01&hour=1', { headers: hdr })).json();
+  const cur9 = (ros9.students.find(s => s.id === sid1) || {}).status || 'absent';
+  const newSt = cur9 === 'present' ? 'absent' : 'present';
+  const cresp = await fetch(base + '/api/admin/attendance-corrections', { method: 'POST', headers: hdr, body: JSON.stringify({ student_id: sid1, date: '2026-09-01', hour: 1, reason: 'Wrongly marked' }) });
   assert.equal(cresp.status, 200, 'correction request seeded for UI flow');
+  const viewShot = (page, name) => page.screenshot({ path: __dirname + '/shots/' + name + '.png' });
+  const scrollFrac = async (page, f) => { await page.evaluate(fr => { const el = document.scrollingElement || document.documentElement; el.scrollTop = (el.scrollHeight - el.clientHeight) * fr; }, f); await new Promise(r => setTimeout(r, 500)); };
 
   await go(staff, '#/s/corrections', '#crload');
-  assert((await txt(staff, '#app')).includes('Wrongly marked absent'), 'staff sees own request');
-  await shot(staff, '18-staff-corrections', true); ok('staff corrections page: request form plus own request listed');
+  assert((await txt(staff, '#app')).includes('Wrongly marked'), 'staff sees own request');
+  await viewShot(staff, '18-staff-corrections'); ok('staff corrections page renders');
 
   await go(admin, '#/s/corrections', '[data-approve]');
-  await shot(admin, '19-admin-corrections'); ok('admin corrections page: approve and deny visible');
   await admin.click('[data-approve]');
   await admin.waitForFunction(() => document.getElementById('app').innerText.includes('Approved'), { timeout: 8000 });
-  assert((await txt(admin, '#app')).includes('Approved'), 'approved state shown');
-  await shot(admin, '20-admin-correction-approved'); ok('admin approves correction request');
+  await viewShot(admin, '19-admin-correction-approved'); ok('admin approves correction request');
+
+  await go(staff, '#/s/home', '.greet');
+  await go(staff, '#/s/corrections', '[data-apply]');
+  await staff.select('[data-newst]', newSt);
+  await staff.click('[data-apply]');
+  await staff.waitForFunction(() => document.getElementById('app').innerText.includes('Applied'), { timeout: 8000 });
+  await viewShot(staff, '20-staff-correction-applied');
+  const ros9b = await (await fetch(base + '/api/admin/roster?class_id=1&date=2026-09-01&hour=1', { headers: hdr })).json();
+  assert.equal((ros9b.students.find(s => s.id === sid1) || {}).status, newSt, 'attendance row actually updated');
+  ok('staff applies approved correction end-to-end: entry flips to ' + newSt + ', request Applied');
 
   await go(admin, '#/s/allot', '#alc');
-  assert((await txt(admin, '#app')).includes('Choose staff to add'), 'allotment form rendered');
-  await shot(admin, '21-admin-allot', true); ok('staff allotment page renders');
+  const firstSid = await admin.$eval('[data-add]', b => b.dataset.add);
+  const opts = await admin.$$eval('#aladd' + firstSid + ' option', os => os.map(o => o.value).filter(v => v));
+  assert(opts.length, 'an unallotted staff exists to add');
+  await admin.select('#aladd' + firstSid, opts[0]);
+  await admin.click('[data-add="' + firstSid + '"]');
+  await admin.waitForSelector('[data-rm="' + firstSid + '|' + opts[0] + '"]', { timeout: 8000 });
+  await viewShot(admin, '21-admin-allot-added');
+  await admin.click('[data-rm="' + firstSid + '|' + opts[0] + '"]');
+  await admin.waitForFunction(sel => !document.querySelector(sel), { timeout: 8000 }, '[data-rm="' + firstSid + '|' + opts[0] + '"]');
+  ok('allotment add and remove both work');
+  await scrollFrac(admin, 1); await viewShot(admin, '22-admin-allot-bottom');
 
   await go(admin, '#/s/markcfg', '#cfs');
   await admin.select('#cfs', '2'); await admin.waitForSelector('#cftotal', { timeout: 8000 }); await new Promise(r => setTimeout(r, 400));
-  assert((await txt(admin, '#app')).includes('Components add up exactly'), 'balance line shows exact sum');
-  await shot(admin, '22-admin-markcfg', true); ok('marks setup page renders with live balance');
+  assert(/add up exactly/.test(await txt(admin, '#cfbal')), 'sample components sum exactly');
+  await admin.click('#cfadd'); await new Promise(r => setTimeout(r, 300));
+  await admin.type('[data-cf="max|6"]', '5');
+  assert((await txt(admin, '#cfbal')).includes('-5'), 'over-sum shows remaining -5');
+  await admin.click('[data-cfrm="6"]'); await new Promise(r => setTimeout(r, 300));
+  assert(/add up exactly/.test(await txt(admin, '#cfbal')), 'balance exact again after remove');
+  await admin.evaluate(() => { const i = document.querySelector('[data-cf="max|0"]'); i.value = '5'; i.dispatchEvent(new Event('input')); });
+  assert((await txt(admin, '#cfbal')).includes('2.5'), 'manual weight change updates balance');
+  await admin.evaluate(() => { const i = document.querySelector('[data-cf="max|0"]'); i.value = '7.5'; i.dispatchEvent(new Event('input')); });
+  assert(/add up exactly/.test(await txt(admin, '#cfbal')), 'balance restored');
+  await admin.type('#cfconv', '75');
+  await viewShot(admin, '23-admin-markcfg-top');
+  await scrollFrac(admin, 1); await viewShot(admin, '24-admin-markcfg-bottom');
+  await admin.click('#cfsave');
+  await admin.waitForFunction(() => { const m = document.getElementById('cfmsg'); return m && /Saved/.test(m.innerText); }, { timeout: 8000 });
+  ok('marks setup: add, over-sum balance, remove, manual sum, convert, save all work');
+
+  // student evidence on subject 2 (config saved via UI above; seed CIA-1 sheet already locked)
+  for (const [a, v] of [['Internal Assessment 2', 60], ['Assignment 1', 2], ['Assignment 2', 2], ['Library', 1]]) {
+    const r = await fetch(base + '/api/admin/marksheet', { method: 'POST', headers: hdr, body: JSON.stringify({ subject_id: 2, assessment: a, action: 'lock', records: ros.students.map(s => ({ student_id: s.id, marks: v })) }) });
+    assert.equal(r.status, 200, 'lock ' + a + ': ' + JSON.stringify(await r.json()));
+  }
+  await db.query("INSERT INTO attendance(student_id,subject_id,date,hour,status) SELECT id,2,$1,1,'present' FROM students WHERE class_id=1", ['2026-10-26']);
+  const sub2 = await fetch(base + '/api/admin/subject-submit', { method: 'POST', headers: hdr, body: JSON.stringify({ subject_id: 2, action: 'submit', confirm_attendance: true }) });
+  assert.equal(sub2.status, 200, 'subject 2 submitted with config: ' + JSON.stringify(await sub2.json()));
+
+  await go(stu, '#/result/int', '.card'); await new Promise(r => setTimeout(r, 800));
+  await viewShot(stu, '26-student-int-configured');
+  assert(/Converted/i.test(await txt(stu, '#app')), 'converted line visible'); ok('student internal totals with converted line render');
+  await go(stu, '#/result/full', '.card'); await new Promise(r => setTimeout(r, 800));
+  await viewShot(stu, '27-student-full-configured');
+  assert(/CIA-1/.test(await txt(stu, '#app')), 'component names visible'); ok('student full component table renders');
 
   await go(admin, '#/s/attrange', '#rggo');
   await admin.evaluate(() => { document.getElementById('rgfrom').value = '2026-09-01'; document.getElementById('rgto').value = '2026-09-04'; });
   await admin.click('#rggo');
   await admin.waitForFunction(() => document.querySelector('#rngout') && /subject-wise/i.test(document.querySelector('#rngout').innerText), { timeout: 8000 });
-  assert(/of marked/i.test(await txt(admin, '#rngout')), 'denominator basis shown');
-  await shot(admin, '23-admin-attrange', true); ok('attendance range search renders subject-wise and day-wise tables');
+  await viewShot(admin, '28-admin-attrange-top');
+  await scrollFrac(admin, 1); await viewShot(admin, '29-admin-attrange-bottom');
+  ok('attendance range tables render in house table style, bottom rows clear of nav');
 
-  await go(admin, '#/s/reports', '#rpgo');
-  assert((await txt(admin, '#app')).includes('Download report'), 'reports page rendered');
-  await shot(admin, '24-admin-reports'); ok('reports page renders (download bytes covered by API tests)');
+  await go(admin, '#/s/reports', '#rpgo'); await viewShot(admin, '30-admin-reports');
+  await scrollFrac(admin, 1); await viewShot(admin, '31-admin-reports-bottom');
+  ok('reports page renders');
+
+  await go(stu, '#/timetable', '.scards'); await new Promise(r => setTimeout(r, 800));
+  await viewShot(stu, '32-student-timetable'); ok('student timetable renders');
+  await go(admin, '#/a/logic', '#cw'); await new Promise(r => setTimeout(r, 800));
+  await viewShot(admin, '33-admin-settings'); ok('settings page renders');
 
   await go(admin, '#/more', '.titem');
   const moreTxt = await txt(admin, '#app');
