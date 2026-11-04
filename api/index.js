@@ -289,7 +289,7 @@ function makeXlsx(sheets) {
       return '<row r="' + (r + 1) + '"' + (r === s.headerRow ? ' ht="44" customHeight="1"' : '') + '>' + cells + '</row>';
     }).join('');
     const pane = s.headerRow !== undefined && s.headerRow !== null ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + (s.headerRow + 1) + '" topLeftCell="A' + (s.headerRow + 2) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : '';
-    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' + pane + (cols ? '<cols>' + cols + '</cols>' : '') + '<sheetData>' + rows + '</sheetData><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' + pane + (cols ? '<cols>' + cols + '</cols>' : '') + '<sheetData>' + rows + '</sheetData><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
   });
   const printTitles = sheets.map((s, i) => (s.headerRow !== undefined && s.headerRow !== null) ? '<definedName name="_xlnm.Print_Titles" localSheetId="' + i + '">\'' + xe(names[i].replace(/'/g, '')) + '\'!$' + (s.headerRow + 1) + ':$' + (s.headerRow + 1) + '</definedName>' : '').join('');
   const files = [
@@ -397,7 +397,7 @@ function consolidatedSheets(d, kind) {
     const rows = [['Marks - ' + cn], ['Generated ' + today], [], head];
     d.students.forEach(s => d.subjects.forEach(x => { const p = s.per[x.id]; rows.push([s.roll_no || '', s.reg_no, s.name, x.name, ...ASSESS.map(a => p.marks[a.key] === undefined ? '' : p.marks[a.key]), pct(p.att), p.internal === null ? '' : p.internal, x.submitted ? 'Generated' : 'Pending']); }));
     rows.push([]); rows.push(["'-' = no marked hours yet; blank never counts as zero or absent."]);
-    out.push({ name: 'Marks', rows, widths: [10, 14, 26, 24, ...ASSESS.map(() => 11), 13, 13, 14], headerRow: 3, titleRows: [0] });
+    out.push({ name: 'Marks', rows, widths: [10, 13, 26, 20, ...ASSESS.map(() => 9), 11, 10, 11], headerRow: 3, titleRows: [0] });
   }
   if (kind === 'consolidated') {
     const head = ['Subject', ...ASSESS.map(a => a.short), 'Submission'];
@@ -1786,7 +1786,7 @@ module.exports = async (req, res) => {
                 const conv = (p.internal !== null && x.convert_to && x.internal_total) ? Math.round(p.internal * x.convert_to / x.internal_total * 100) / 100 : '-';
                 rows2.push([s.roll_no || '-', s.reg_no, s.name, ...colDefs.map(c => p.marks[c.key] === undefined ? '-' : p.marks[c.key]), pctF(p.att) === '' ? '-' : pctF(p.att), p.internal === null ? '-' : p.internal, ...(x.convert_to ? [conv] : []), x.submitted ? 'Generated' : 'Pending']);
               });
-              const widths = [10, 14, 32, ...colDefs.map(() => 12), 14, 12, ...(x.convert_to ? [12] : []), 11];
+              const widths = [10, 13, 30, ...colDefs.map(() => comps ? 11 : 9), 11, 10, ...(x.convert_to ? [11] : []), 12];
               const mNote = "'-' = not entered or not marked yet; blank never counts as zero.";
               const mMeta = 'Semester ' + cls.semester + ' · Year ' + Math.ceil(cls.semester / 2) + ' · Subject ' + x.code + ' ' + x.name + ' · Generated ' + today + (filterNote ? ' · Filter: ' + filterNote : '');
               xlSheets.push({ name: (cls.name + ' ' + x.name).slice(0, 28), rows: [[cls.name + ' - ' + x.name + ' - Marks'], [mMeta], [], head, ...rows2, [], [mNote]], widths, headerRow: 3, titleRows: [0] });
