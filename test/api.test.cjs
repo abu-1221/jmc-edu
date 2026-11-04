@@ -247,6 +247,8 @@ async function t(name, fn) { try { await fn(); results.push('PASS ' + name); } c
     const uid2 = await mk('9777000002'); const body = Buffer.from(JSON.stringify({ uid: uid2, role: 'staff', name: 'legacy', exp: Date.now() + 864e5 })).toString('base64url');
     const legacy = body + '.' + require('crypto').createHmac('sha256', 'test-secret').update(body).digest('base64url');
     assert.notEqual(await probe(legacy), 401, 'pre-change token (no fingerprint) still works before the cutoff date');
+    const unsigned = body + '.AAAA'; assert.equal(await probe(unsigned), 401, 'unsigned token rejected');
+    const forged = Buffer.from(JSON.stringify({ uid: uid2, role: 'admin', name: 'f', exp: Date.now() + 864e5 })).toString('base64url') + '.' + legacy.split('.')[1]; assert.equal(await probe(forged), 401, 'payload-tampered/pv-stripped token with old MAC rejected');
   });
   console.log(results.join('\n')); server.close(); process.exit(process.exitCode || 0);
 })().catch(e => { console.log(results.join('\n')); console.error('FATAL', e); process.exit(1); });
