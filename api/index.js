@@ -43,6 +43,11 @@ function verifyToken(t) {
     return p;
   } catch (e) { return null; }
 }
+/* Session invalidation without a schema change: the token carries a fingerprint of the password hash it was issued for.
+   Every authenticated request re-reads (role, password_hash) once: a deleted user, a changed role or a reset password ends old sessions.
+   Tokens issued before this change have no fingerprint; they stay valid only until LEGACY_TOKEN_OK_UNTIL, then must log in again. */
+const LEGACY_TOKEN_OK_UNTIL = Date.parse('2026-11-12T00:00:00Z');
+const pvOf = (hash) => crypto.createHmac('sha256', SECRET).update('pv|' + String(hash)).digest('base64url').slice(0, 16);
 function auth(req) {
   const h = req.headers['authorization'] || req.headers['Authorization'] || '';
   return verifyToken(h.replace(/^Bearer\s+/i, ''));
@@ -467,27 +472,30 @@ module.exports = async (req, res) => {
   try {
     /* ----- auth ----- */
     if (route === 'login' && req.method === 'POST') {
-      const ip = String(req.headers['x-forwarded-for'] || 'na').split(',')[0];
-      global._rl = global._rl || new Map();
-      const rl = global._rl.get(ip) || { n: 0, t: Date.now() };
-      if (Date.now() - rl.t > 600000) { rl.n = 0; rl.t = Date.now(); }
-      if (rl.n >= 10) return json(res, 429, { error: 'Too many attempts. Try again in a few minutes.' });
-      rl.n++; global._rl.set(ip, rl);
+      const ip = String(req.headers['x-forwarded-for'] || 'na').split(',')[0].trim();
       const b = await readBody(req);
       const mobile = cleanMobile(b.mobile);
       if (!mobile || !b.password) return json(res, 400, { error: 'Mobile number and password are required' });
-      /* per-account throttle (best effort, per server instance): stops one number being hammered from many IPs */
-      global._rlm = global._rlm || new Map();
-      const rm = global._rlm.get(mobile) || { n: 0, t: Date.now() };
-      if (Date.now() - rm.t > 600000) { rm.n = 0; rm.t = Date.now(); }
-      if (rm.n >= 8) return json(res, 429, { error: 'Too many attempts. Try again in a few minutes.' });
+      /* Throttle FAILED logins only (best effort, per server instance), built so an attacker cannot lock a real user out:
+         - same IP + same number: 5 failures per 10 min -> 429 for that IP/number pair only (the real user on another network is unaffected)
+         - one IP, any numbers: 40 failures per 10 min (a shared campus Wi-Fi with many correct logins is never counted)
+         - one number from many IPs: after 10 failures it only slows answers (up to 2s each), it never blocks */
+      const now = Date.now(); global._rl = global._rl || { pair: new Map(), ip: new Map(), num: new Map() };
+      const bump = (m, k) => { let r = m.get(k); if (!r || now - r.t > 600000) { r = { n: 0, t: now }; m.set(k, r); } return r; };
+      if (global._rl.pair.size > 5000) { global._rl.pair.clear(); global._rl.ip.clear(); global._rl.num.clear(); }
+      const pr = bump(global._rl.pair, ip + '|' + mobile), ir = bump(global._rl.ip, ip), nr = bump(global._rl.num, mobile);
+      if (pr.n >= 5 || ir.n >= 40) return json(res, 429, { error: 'Too many attempts. Try again in a few minutes.' });
       const rows = await sql`SELECT id, name, role, password_hash FROM users WHERE mobile = ${mobile}`;
       /* always run one password hash, so unknown numbers cost the same time as wrong passwords (no number enumeration by timing) */
       const okPw = verifyPassword(b.password, rows.length ? rows[0].password_hash : DUMMY_HASH);
-      if (!rows.length || !okPw) { rm.n++; global._rlm.set(mobile, rm); return json(res, 401, { error: 'Invalid mobile number or password' }); }
-      global._rlm.delete(mobile);
+      if (!rows.length || !okPw) {
+        pr.n++; ir.n++; nr.n++;
+        if (nr.n > 10) await new Promise(r => setTimeout(r, Math.min(2000, 200 * (nr.n - 10))));
+        return json(res, 401, { error: 'Invalid mobile number or password' });
+      }
+      global._rl.pair.delete(ip + '|' + mobile);
       const u = rows[0];
-      const payload = { uid: u.id, role: u.role, name: u.name };
+      const payload = { uid: u.id, role: u.role, name: u.name, pv: pvOf(u.password_hash) };
       if (u.role === 'student') {
         const st = await sql`SELECT id, class_id, reg_no FROM students WHERE user_id = ${u.id}`;
         if (st.length) { payload.sid = st[0].id; payload.cid = st[0].class_id; payload.reg_no = st[0].reg_no; }
@@ -516,6 +524,11 @@ module.exports = async (req, res) => {
 
     const me = auth(req);
     if (!me) return json(res, 401, { error: 'Please log in again' });
+    {
+      const cur = await sql`SELECT role, password_hash FROM users WHERE id = ${me.uid}`;
+      const stale = !cur.length || cur[0].role !== me.role || (me.pv ? me.pv !== pvOf(cur[0].password_hash) : Date.now() > LEGACY_TOKEN_OK_UNTIL);
+      if (stale) return json(res, 401, { error: 'Please log in again' });
+    }
     if (me.role === 'student') {
       // The user_id -> student link lives in the DB, not the token. Re-resolve on every
       // request so sid-less or stale-sid sessions (old tokens, link created after login)

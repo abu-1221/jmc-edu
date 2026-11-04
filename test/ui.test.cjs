@@ -25,7 +25,7 @@ const out = []; const ok = (m) => { out.push('PASS ' + m); };
   assert((await txt(staff, '.hd')).includes('Marks Sheet')); ok('staff opens table marks sheet');
   await shot(staff, '01-staff-sheet-empty');
   // pick subject 1 = Data Structures (first alphabetically is Algorithms) -> select by text
-  await staff.select('#msub', '1'); await new Promise(r => setTimeout(r, 900));
+  await staff.select('#msub', '1'); await staff.waitForFunction(() => document.querySelectorAll('.mk-card').length === 8, { timeout: 20000 }); await new Promise(r => setTimeout(r, 300));
   assert.equal(await staff.$$eval('.mk-card', r => r.length), 8); ok('8 student rows');
   // type CIA-1 for all rows, one invalid first (red), then fix
   const first = (await staff.$$('input.mc[data-i="0"]'));
@@ -65,7 +65,7 @@ const out = []; const ok = (m) => { out.push('PASS ' + m); };
   await admin.click('[data-ap="grant"]'); await new Promise(r => setTimeout(r, 1000));
   assert((await txt(admin, '#app')).toLowerCase().includes('open for editing now (1)')); ok('admin granted access');
   // staff edits again via UI
-  await go(staff, '#/s/home', '.greet'); await go(staff, '#/s/marks', '.mk-list'); await staff.select('#msub', '1'); await new Promise(r => setTimeout(r, 800));
+  await go(staff, '#/s/home', '.greet'); await go(staff, '#/s/marks', '.mk-list'); await staff.select('#msub', '1'); await staff.waitForFunction(() => document.querySelectorAll('.mk-card').length === 8, { timeout: 20000 }); await new Promise(r => setTimeout(r, 300));
   assert((await staff.$$eval('input.mc[data-i="0"]', r => r.length)) === 8); ok('column editable again after admin access');
   await shot(staff, '07-staff-edit-access');
   const c0 = await staff.$$('input.mc[data-i="0"]'); const editSid = await c0[4].evaluate(e => e.dataset.sid); await c0[4].evaluate(e => { e.focus(); e.select(); }); await c0[4].type('56');
@@ -75,11 +75,11 @@ const out = []; const ok = (m) => { out.push('PASS ' + m); };
   const api = async (tok, path, body) => (await fetch(base + '/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: body ? JSON.stringify(body) : undefined })).json();
   const tk = (await (await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mobile: '9000000002', password: 'Pass@123' }) })).json()).token;
   const ids = (await db.query('SELECT id FROM students WHERE class_id=1 ORDER BY id')).rows.map(r => r.id);
-  await go(staff, '#/s/home', '.greet'); await go(staff, '#/s/marks', '.mk-list'); await staff.select('#msub', '1'); await new Promise(r => setTimeout(r, 800));
+  await go(staff, '#/s/home', '.greet'); await go(staff, '#/s/marks', '.mk-list'); await staff.select('#msub', '1'); await staff.waitForFunction(() => document.querySelectorAll('.mk-card').length === 8, { timeout: 20000 }); await new Promise(r => setTimeout(r, 300));
   await shot(staff, '08-staff-not-ready', true);
   for (const [a, v] of [['Internal Assessment 2', 52], ['Assignment 1', 3], ['Assignment 2', 2], ['Library', 1]]) await api(tk, 'admin/marksheet', { subject_id: 1, assessment: a, action: 'lock', records: ids.map(id => ({ student_id: id, marks: v })) });
   await api(tk, 'admin/attendance', { class_id: 1, date: '2026-09-28', hour: 1, records: ids.map((id, i) => ({ student_id: id, status: i % 3 ? 'present' : 'absent' })) });
-  await go(staff, '#/s/home', '.greet'); await go(staff, '#/s/marks', '.mk-list'); await staff.select('#msub', '1'); await new Promise(r => setTimeout(r, 800));
+  await go(staff, '#/s/home', '.greet'); await go(staff, '#/s/marks', '.mk-list'); await staff.select('#msub', '1'); await staff.waitForFunction(() => document.querySelectorAll('.mk-card').length === 8, { timeout: 20000 }); await new Promise(r => setTimeout(r, 300));
   assert(!(await staff.$eval('#mssubmit', b => b.disabled))); ok('submit enabled once checklist is complete');
   await staff.click('#msatt'); await staff.click('#mssubmit'); await new Promise(r => setTimeout(r, 1200));
   assert((await txt(staff, '#app')).includes('Final result generated')); await shot(staff, '09-staff-submitted'); ok('staff submitted: final result generated');

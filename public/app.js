@@ -148,8 +148,8 @@ const srow=(a,b)=>'<div class="drow"><span>'+esc(a)+'</span><b>'+esc(b==null||b=
 /* ================= LOGIN ================= */
 function pageLogin(){
   $app.innerHTML =
-  '<div class="loginhero"><img src="/jmc-logo.png" alt="" style="width:76px;height:auto;margin:0 auto 10px;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))"><h1 style="color:#fff">'+esc(BRAND.app_name)+'</h1><p>'+esc(brandFull())+'</p></div>' +
-  '<div class="card"><h3>Sign in</h3>' +
+  '<div class="loginhero"><img src="/jmc-logo.png" alt="" width="76" height="100" style="width:76px;height:auto;margin:0 auto 10px;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))"><h1 style="color:#fff">'+esc(BRAND.app_name)+'</h1><p>'+esc(brandFull())+'</p></div>' +
+  '<div class="card"><h3 role="heading" aria-level="2">Sign in</h3>' +
   '<label for="lm">Mobile number</label><input id="lm" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" autocomplete="username">' +
   '<label for="lp">Password</label><input id="lp" type="password" placeholder="Password" autocomplete="current-password">' +
   '<div id="lerr"></div>' +
@@ -386,7 +386,7 @@ async function pageFees(){
     const due=d.fees.filter(f=>f.status==='due');
     const dueTotal=due.reduce((a,f)=>a+f.amount_paise,0)/100;
     let html=hd('Exam Fees','Dues and payment');
-    html+='<div class="fee-due"><span style="font-size:26px">&#8377;</span><div><div style="font-size:12px;opacity:.85;font-weight:700">AMOUNT DUE</div><b>&#8377;'+dueTotal.toFixed(0)+'</b></div></div>';
+    html+='<div class="fee-due"><span style="font-size:26px">&#8377;</span><div><div style="font-size:12px;font-weight:700">AMOUNT DUE</div><b>&#8377;'+dueTotal.toFixed(0)+'</b></div></div>';
     html+=d.fees.length?d.fees.map((f,i)=>'<div class="card"><div class="row"><b style="font-size:14.5px">'+esc(f.title)+'</b><span class="badge-st '+f.status+'">'+f.status.toUpperCase()+'</span></div>'+
       '<div class="drow"><span>Amount</span><b>&#8377;'+(f.amount_paise/100).toFixed(2)+'</b></div>'+
       '<div class="drow"><span>Due date</span><b>'+(f.due_date?fmtDate(f.due_date):'-')+'</b></div>'+
@@ -1942,3 +1942,28 @@ window.addEventListener('hashchange',route);
 setTimeout(()=>{const sp=document.getElementById('splash');if(sp){sp.style.pointerEvents='none';sp.style.opacity='0';setTimeout(()=>sp.remove(),550);}},1600);
 route();
 
+
+/* Accessibility pass: give form fields their visible label as an accessible name, and make scrollable tables keyboard-reachable.
+   Runs after every re-render (throttled to one frame) and only touches elements that still have no name. */
+(function () {
+  var pending = false;
+  function nameFields(root) {
+    var els = root.querySelectorAll('select,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea,.tblwrap');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.classList.contains('tblwrap')) {
+        if (!el.hasAttribute('tabindex')) { el.setAttribute('tabindex', '0'); el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Scrollable table'); }
+        continue;
+      }
+      if (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.closest('label')) continue;
+      if (el.id && root.querySelector('label[for="' + el.id.replace(/"/g, '') + '"]')) continue;
+      var p = el.previousElementSibling, txt = '';
+      if (p && p.tagName === 'LABEL') txt = (p.textContent || '').trim();
+      if (!txt) txt = (el.getAttribute('placeholder') || el.getAttribute('title') || '').trim();
+      if (txt) el.setAttribute('aria-label', txt);
+    }
+  }
+  function schedule() { if (pending) return; pending = true; requestAnimationFrame(function () { pending = false; nameFields(document); }); }
+  if (window.MutationObserver) new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+  schedule();
+})();

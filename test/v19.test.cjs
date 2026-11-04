@@ -261,6 +261,8 @@ async function t(name, fn) { try { await fn(); results.push('PASS ' + name); } c
   });
 
   await t('timetable day captions come from the real day-order mapping, not invented weekdays', async () => {
+    /* deterministic state: earlier cases in this file add day-order overrides near today and raise the day count to 7, which moves the 'default Monday' mapping. Reset to the default 5-day calendar with no overrides so the assertions do not depend on the run date. */
+    await db.query('DELETE FROM date_day_orders WHERE class_id=1'); await db.query("INSERT INTO app_settings(key,value) VALUES('day_order_count','5') ON CONFLICT(key) DO UPDATE SET value='5'");
     let r = await call('stu', 'GET', 'college/timetable');
     assert.equal(r.status, 200); assert(r.dayDates && typeof r.dayDates === 'object', 'dayDates present');
     const d1 = r.dayDates['1']; assert(d1, 'Day 1 has a grounded recent date');

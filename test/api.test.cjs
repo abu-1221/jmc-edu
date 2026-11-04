@@ -195,18 +195,58 @@ async function t(name, fn) { try { await fn(); results.push('PASS ' + name); } c
     assert.equal(outD.status, 403, 'incharge blocked outside dept');
     assert([403,404].includes((await call('stu', 'POST', 'admin/import-students', { class_id: 1, rows: [{ name: 'W', reg_no: '26IMP902' }] })).status), 'student blocked from import');
   });
-  await t('security: login throttle per number, no enumeration, same-origin CORS, no error leak', async () => {
-    const lg = (mobile, pw, ip, origin) => fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip, ...(origin ? { Origin: origin } : {}) }, body: JSON.stringify({ mobile, password: pw }) });
-    const a = await lg('9111111111', 'x', '10.9.0.1'); const b = await lg('9000000001', 'wrong-pass', '10.9.0.2');
-    assert.equal(a.status, 401); assert.equal(b.status, 401);
-    assert.deepEqual(await a.json(), await b.json(), 'unknown number and wrong password look identical');
-    let last; for (let i = 0; i < 9; i++) last = await lg('9000000007', 'bad' + i, '10.9.1.' + i);
-    assert.equal(last.status, 429, 'per-number throttle after repeated failures from many IPs');
-    const ok = await lg('9000000001', 'Pass@123', '10.9.0.3'); assert.equal(ok.status, 200, 'other accounts unaffected');
+  const lg = (mobile, pw, ip, origin) => fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip, ...(origin ? { Origin: origin } : {}) }, body: JSON.stringify({ mobile, password: pw }) });
+  await t('security: unknown number and wrong password look identical', async () => {
+    const a = await lg('9111111111', 'x', '10.8.0.1'); const b = await lg('9000000001', 'wrong-pass', '10.8.0.2');
+    assert.equal(a.status, 401); assert.equal(b.status, 401); assert.deepEqual(await a.json(), await b.json());
+  });
+  await t('security: unknown-number response time matches wrong-password time (measured, not assumed)', async () => {
+    const med = (a) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)];
+    /* many distinct numbers, each tried only twice, so the per-number slow-down (after 10 failures) never enters the measurement */
+    const time = async (mobiles, base_ip) => { const out = []; for (let i = 0; i < mobiles.length; i++) { const t0 = process.hrtime.bigint(); await lg(mobiles[i], 'wrong-' + i, base_ip + i); out.push(Number(process.hrtime.bigint() - t0) / 1e6); } return med(out); };
+    const real = ['9000000001', '9000000002', '9000000003', '9000000004', '9000000005'], fake = (k) => real.map((_, i) => '93' + k + String(1000000 + i).slice(1));
+    await time(fake(0), '10.7.9.'); /* warm up */
+    const kn = [], un = []; for (let r = 0; r < 4; r++) { kn.push(await time(real, '10.7.' + (10 + r) + '.')); un.push(await time(fake(r + 1), '10.7.' + (20 + r) + '.')); }
+    const known = med(kn), unknown = med(un);
+    const ratio = unknown / known; console.log('   timing medians ms: known-number wrong-pw=' + known.toFixed(1) + ' unknown-number=' + unknown.toFixed(1) + ' ratio=' + ratio.toFixed(2));
+    assert(ratio > 0.8 && ratio < 1.25, 'timing differs too much: ratio ' + ratio);
+  });
+  await t('security: throttle blocks only the attacking IP+number, never the real user elsewhere', async () => {
+    let last; for (let i = 0; i < 6; i++) last = await lg('9000000007', 'bad' + i, '10.9.0.50');
+    assert.equal(last.status, 429, 'attacker IP+number pair blocked after 5 failures');
+    assert.equal((await lg('9000000007', 'bad', '10.9.0.51')).status, 401, 'same number from another IP is not locked');
+    assert.equal((await lg('9000000007', 'Pass@123', '10.9.0.52')).status, 200, 'real user logs in while an attack is running');
+    assert.equal((await lg('9000000007', 'Pass@123', '10.9.0.50')).status, 429, 'attacking IP stays blocked even with the right password until the window ends');
+  });
+  await t('security: shared Wi-Fi with many correct logins is never throttled', async () => {
+    for (let i = 0; i < 15; i++) assert.equal((await lg('9000000001', 'Pass@123', '10.9.2.2')).status, 200, 'login ' + i);
+  });
+  await t('security: distributed guessing on one number is only slowed, never locks the number', async () => {
+    const t0 = Date.now(); let st = []; for (let i = 0; i < 14; i++) st.push((await lg('9000000006', 'x' + i, '10.9.3.' + i)).status);
+    assert(st.every(x => x === 401), 'no 429 from many IPs: ' + st.join());
+    const late = process.hrtime.bigint(); const r = await lg('9000000006', 'Pass@123', '10.9.4.1'); const ms = Number(process.hrtime.bigint() - late) / 1e6;
+    assert.equal(r.status, 200, 'real user still logs in'); console.log('   distributed-failure backoff: real login took ' + ms.toFixed(0) + ' ms; 14 failures took ' + (Date.now() - t0) + ' ms total');
+  });
+  await t('security: same-origin CORS only', async () => {
     const foreign = await fetch(base + '/api/public/branding', { headers: { Origin: 'https://evil.example' } });
     assert.equal(foreign.headers.get('access-control-allow-origin'), null, 'foreign origin gets no CORS grant');
     const own = await fetch(base + '/api/public/branding', { headers: { Origin: 'https://edutrack-two-mauve.vercel.app' } });
     assert.equal(own.headers.get('access-control-allow-origin'), 'https://edutrack-two-mauve.vercel.app');
+  });
+  await t('security: sessions end when the account is reset, re-roled or deleted; legacy tokens still work until cutoff', async () => {
+    const crypto = require('crypto'); const hh = (pw) => { const salt = crypto.randomBytes(16).toString('hex'); return 's1$' + salt + '$' + crypto.scryptSync(String(pw), salt, 64).toString('hex'); };
+    const mk = async (mobile) => (await db.query("INSERT INTO users(name,mobile,role,password_hash) VALUES($1,$2,'staff',$3) RETURNING id", ['Sess ' + mobile, mobile, hh('Pass@123')])).rows[0].id;
+    const probe = (token) => fetch(base + '/api/admin/marksheet?subject_id=1', { headers: { Authorization: 'Bearer ' + token } }).then(r => r.status);
+    const uid = await mk('9777000001'); const l1 = await (await lg('9777000001', 'Pass@123', '10.6.0.1')).json();
+    assert.notEqual(await probe(l1.token), 401, 'fresh token works');
+    const rs = await call('super', 'POST', 'admin/users', { action: 'reset', user_id: uid, password: 'NewPass@456' }); assert.equal(rs.status, 200, JSON.stringify(rs));
+    assert.equal(await probe(l1.token), 401, 'token from before the password reset is rejected');
+    const l2 = await (await lg('9777000001', 'NewPass@456', '10.6.0.2')).json(); assert.notEqual(await probe(l2.token), 401, 'new login works');
+    await db.query("UPDATE users SET role='student' WHERE id=$1", [uid]); assert.equal(await probe(l2.token), 401, 'token with an outdated role is rejected');
+    await db.query("UPDATE users SET role='staff' WHERE id=$1", [uid]); await db.query('DELETE FROM users WHERE id=$1', [uid]); assert.equal(await probe(l2.token), 401, 'deleted account token is rejected');
+    const uid2 = await mk('9777000002'); const body = Buffer.from(JSON.stringify({ uid: uid2, role: 'staff', name: 'legacy', exp: Date.now() + 864e5 })).toString('base64url');
+    const legacy = body + '.' + require('crypto').createHmac('sha256', 'test-secret').update(body).digest('base64url');
+    assert.notEqual(await probe(legacy), 401, 'pre-change token (no fingerprint) still works before the cutoff date');
   });
   console.log(results.join('\n')); server.close(); process.exit(process.exitCode || 0);
 })().catch(e => { console.log(results.join('\n')); console.error('FATAL', e); process.exit(1); });
