@@ -250,5 +250,20 @@ async function t(name, fn) { try { await fn(); results.push('PASS ' + name); } c
     const unsigned = body + '.AAAA'; assert.equal(await probe(unsigned), 401, 'unsigned token rejected');
     const forged = Buffer.from(JSON.stringify({ uid: uid2, role: 'admin', name: 'f', exp: Date.now() + 864e5 })).toString('base64url') + '.' + legacy.split('.')[1]; assert.equal(await probe(forged), 401, 'payload-tampered/pv-stripped token with old MAC rejected');
   });
+  await t('fees: Director/Admin/Superadmin only for ledger, create and status; student sees own fees', async () => {
+    const stuId = await sid('Aarav').catch(() => ids[0]);
+    const n0 = (await db.query('SELECT count(*)::int c FROM exam_fees')).rows[0].c;
+    const mk = (who) => call(who, 'POST', 'admin/college', { kind: 'fee', student_id: ids[0], title: 'Gate test ' + who, amount: 10 });
+    for (const who of ['staff', 'staff2', 'inch']) { let r = await mk(who); assert.equal(r.status, 403, who + ' cannot create fee'); }
+    assert.equal((await db.query('SELECT count(*)::int c FROM exam_fees')).rows[0].c, n0, 'denied roles wrote nothing');
+    for (const who of ['admin', 'super']) { let r = await mk(who); assert.equal(r.status, 200, who + ' can create fee'); }
+    const row = (await db.query("SELECT id FROM exam_fees WHERE title='Gate test admin'")).rows[0];
+    for (const who of ['staff', 'staff2', 'inch']) { let r = await call(who, 'POST', 'admin/fee-status', { id: row.id, status: 'paid' }); assert.equal(r.status, 403, who + ' cannot change fee status'); }
+    assert.equal((await db.query('SELECT status FROM exam_fees WHERE id=$1', [row.id])).rows[0].status, 'due', 'status unchanged by denied roles');
+    for (const who of ['admin', 'super']) { let r = await call(who, 'POST', 'admin/fee-status', { id: row.id, status: 'paid' }); assert.equal(r.status, 200, who + ' can change fee status'); }
+    for (const who of ['staff', 'staff2', 'inch']) { let r = await call(who, 'GET', 'admin/college'); assert.equal(r.status, 200); assert.equal((r.fees || []).length, 0, who + ' gets no fee ledger rows'); assert(r.students && r.books, who + ' still gets library/semester data'); }
+    for (const who of ['admin', 'super']) { let r = await call(who, 'GET', 'admin/college'); assert((r.fees || []).length >= 2, who + ' sees ledger'); }
+    let r = await call('stu', 'GET', 'student/fees'); assert.equal(r.status, 200); assert(Array.isArray(r.fees), 'student own fees ok');
+  });
   console.log(results.join('\n')); server.close(); process.exit(process.exitCode || 0);
 })().catch(e => { console.log(results.join('\n')); console.error('FATAL', e); process.exit(1); });

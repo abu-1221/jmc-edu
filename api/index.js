@@ -754,6 +754,7 @@ module.exports = async (req, res) => {
         const belongs=await sql`SELECT s.id FROM students s JOIN subjects sub ON sub.class_id=s.class_id WHERE s.id=${student} AND sub.id=${sid}`;if(!belongs.length)return json(res,400,{error:'Student and subject belong to different classes'});
         await sql`INSERT INTO semester_results(student_id,subject_id,external_marks,published) VALUES(${student},${sid},${ext},${!!b.published}) ON CONFLICT(student_id,subject_id) DO UPDATE SET external_marks=EXCLUDED.external_marks,published=EXCLUDED.published`;
       }else if(kind==='fee'){
+        if(rank<3)return json(res,403,{error:'Director access only'});
         const student=Number(b.student_id),amount=Math.round(Number(b.amount)*100);
         if(!student||!String(b.title||'').trim()||!Number.isSafeInteger(amount)||amount<0)return json(res,400,{error:'Student, title and valid amount required'});
         const payer=await sql`SELECT id FROM students WHERE id=${student}`;if(!payer.length)return json(res,404,{error:'Student not found'});
@@ -762,6 +763,7 @@ module.exports = async (req, res) => {
       return json(res,200,{ok:true});
     }
     if(route==='admin/fee-status' && rank>=1 && req.method==='POST'){
+      if(rank<3)return json(res,403,{error:'Director access only'});
       const b=await readBody(req),id=Number(b.id),status=String(b.status);
       if(!id||!['paid','due','waived'].includes(status))return json(res,400,{error:'Valid fee and status required'});
       const rows=await sql`UPDATE exam_fees SET status=${status},updated_at=now() WHERE id=${id} RETURNING id`;
@@ -776,7 +778,7 @@ module.exports = async (req, res) => {
       const [students,staff,books,fees,loans]=await Promise.all([
         sql`SELECT id,name,reg_no,class_id FROM students ORDER BY name`,sql`SELECT u.id,u.name,p.title,p.photo_url FROM users u LEFT JOIN staff_profiles p ON p.user_id=u.id WHERE u.role IN ('staff','admin','incharge')`,
         sql`SELECT id,title,author,copies FROM library_books ORDER BY title`,
-        sql`SELECT f.id,f.student_id,s.name AS student,f.title,f.amount_paise,f.due_date::text AS due_date,f.status FROM exam_fees f JOIN students s ON s.id=f.student_id ORDER BY f.id DESC LIMIT 100`,
+        rank>=3 ? sql`SELECT f.id,f.student_id,s.name AS student,f.title,f.amount_paise,f.due_date::text AS due_date,f.status FROM exam_fees f JOIN students s ON s.id=f.student_id ORDER BY f.id DESC LIMIT 100` : Promise.resolve([]),
         sql`SELECT l.id,l.student_id,s.name AS student,b.title,l.borrowed_at::text AS borrowed_at,l.due_at::text AS due_at,l.returned_at::text AS returned_at FROM library_loans l JOIN students s ON s.id=l.student_id JOIN library_books b ON b.id=l.book_id ORDER BY l.id DESC LIMIT 100`
       ]);return json(res,200,{students,staff,books,fees,loans});
     }

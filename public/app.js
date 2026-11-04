@@ -108,7 +108,7 @@ function drawerHTML(profile){
     h+='<div class="dsec">Account</div>'+item('fees','fee','Exam Fees')+item('profile','prof','My Profile');
   } else {
     h+='<div class="dsec">'+(isAdmin()?'Staff area':'Work')+'</div>'+item('s/home','home','Home')+item('s/mark','mark','Mark Attendance')+item('s/marks','marks','Enter Marks')+item('s/manage','man','Students & Subjects');
-    h+='<div class="dsec">College</div>'+item('s/college','col','College Records')+item('s/library','lib','Library Desk')+item('s/semester','sem','Semester Results')+item('s/fees','fee','Fee Ledger')+item('materials','lib','Study Materials')+item('announce','abs','Announcements');
+    h+='<div class="dsec">College</div>'+item('s/college','col','College Records')+item('s/library','lib','Library Desk')+item('s/semester','sem','Semester Results')+(isAdmin()?item('s/fees','fee','Fee Ledger'):'')+item('materials','lib','Study Materials')+item('announce','abs','Announcements');
     if(isAdmin()){
       h+='<div class="dsec">'+roleLabel()+' only</div>'+item('a/logic','set','Marking Logic & Settings')+item('a/students','stu','View a Student');
     }
@@ -1124,6 +1124,7 @@ async function pageSSemester(){
   } catch(e){ $app.innerHTML=hd('Semester Results')+errPage(e)+bnavFor(''); }
 }
 async function pageSFees(){
+  if(!isAdmin()){ $app.innerHTML=hd('Fee Ledger')+'<div class="card"><p class="muted">The fee ledger is available to the Director and Admin only.</p></div>'+bnavFor('more'); return; }
   loading();
   try {
     const d=await api('admin/college');
@@ -1163,7 +1164,7 @@ function pageSMore(){
     ['#/s/college','College Records','Timetable, day order, syllabus','<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><path d="M3 21h18M4 18h16M6 18v-7M10 18v-7M14 18v-7M18 18v-7M2 10 12 4l10 6Z"/></svg>'],
     ['#/s/library','Library Desk','Catalog, loans and returns','<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>'],
     ['#/s/semester','Semester Results','External marks and publish','<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><path d="m2 9 10-5 10 5-10 5Z"/><path d="M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5"/><path d="M22 9v5"/></svg>'],
-    ['#/s/fees','Fee Ledger','Post dues and update status','&#8377;'],
+    ...(isAdmin()?[['#/s/fees','Fee Ledger','Post dues and update status','&#8377;']]:[]),
     ['#/materials','Study Materials','Upload subject PDFs','<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>'],
     ['#/announce','Announcements','Post and read updates','<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><path d="M3 10v4l4 1v-6Z"/><path d="M7 10 19 4v16L7 14"/></svg>'],
     ['#/s/day','My Day','Your periods today','<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'],
