@@ -382,19 +382,21 @@ async function buildConsolidated(sql, cid) {
 function consolidatedSheets(d, kind) {
   const today = FULL_DATE(new Date());
   const cn = d.class.name;
-  const pct = (a) => a.total ? Math.round(a.present / a.total * 1000) / 10 : '';
+  const pct = (a) => a.total ? Math.round(a.present / a.total * 1000) / 10 : '-';
   const out = [];
   const stLabel = (s) => (s.submitted ? 'Submitted' : 'Pending');
   if (kind === 'attendance' || kind === 'consolidated') {
     const head = ['Roll No', 'Reg No', 'Student', ...d.subjects.map(s => s.name + ' %'), 'Overall %'];
     const rows = [['Attendance - ' + cn], ['Generated ' + today], [], head];
-    d.students.forEach(s => rows.push([s.roll_no || '', s.reg_no, s.name, ...d.subjects.map(x => pct(s.per[x.id].att)), s.attPct === null ? '' : s.attPct]));
+    d.students.forEach(s => rows.push([s.roll_no || '', s.reg_no, s.name, ...d.subjects.map(x => pct(s.per[x.id].att)), s.attPct === null ? '-' : s.attPct]));
+    rows.push([]); rows.push(["'-' = no marked hours yet; blank never counts as zero or absent."]);
     out.push({ name: 'Attendance', rows, widths: [10, 14, 26, ...d.subjects.map(() => 16), 11], headerRow: 3, titleRows: [0] });
   }
   if (kind === 'marks' || kind === 'consolidated') {
     const head = ['Roll No', 'Reg No', 'Student', 'Subject', ...ASSESS.map(a => a.short + (a.max ? ' /' + a.max : '')), 'Attendance %', 'Internal /25', 'Final result'];
     const rows = [['Marks - ' + cn], ['Generated ' + today], [], head];
     d.students.forEach(s => d.subjects.forEach(x => { const p = s.per[x.id]; rows.push([s.roll_no || '', s.reg_no, s.name, x.name, ...ASSESS.map(a => p.marks[a.key] === undefined ? '' : p.marks[a.key]), pct(p.att), p.internal === null ? '' : p.internal, x.submitted ? 'Generated' : 'Pending']); }));
+    rows.push([]); rows.push(["'-' = no marked hours yet; blank never counts as zero or absent."]);
     out.push({ name: 'Marks', rows, widths: [10, 14, 26, 24, ...ASSESS.map(() => 11), 13, 13, 14], headerRow: 3, titleRows: [0] });
   }
   if (kind === 'consolidated') {

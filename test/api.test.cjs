@@ -132,7 +132,17 @@ async function t(name, fn) { try { await fn(); results.push('PASS ' + name); } c
       const wb = new ExcelJS.Workbook(); await wb.xlsx.load(Buffer.from(await r.arrayBuffer()));
       const names = wb.worksheets.map(w => w.name); assert(names.length >= 1, kind);
       const ws = wb.worksheets[0]; const gen = String(ws.getRow(2).getCell(1).value); assert(/Generated (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), \d+ \w+ \d{4}/.test(gen), gen);
-      if (kind === 'marks') { assert.equal(ws.rowCount, 4 + 8 * 3); assert.equal(ws.getRow(4).getCell(5).value, 'CIA-1 /75'); }
+      if (kind === 'marks') { assert.equal(ws.rowCount, 6 + 8 * 3); assert.equal(ws.getRow(4).getCell(5).value, 'CIA-1 /75'); }
+      if (kind === 'attendance') {
+        const nums = [], dashes = [];
+        for (let r = 5; r <= 12; r++) for (let c = 4; c <= 7; c++) { const v = ws.getRow(r).getCell(c).value; if (typeof v === 'number') nums.push(v); else if (v === '-') dashes.push(v); }
+        assert(nums.includes(0), 'actual 0% preserved as number, not dash: ' + JSON.stringify(nums));
+        assert(nums.some(v => v > 0), 'marked values preserved: ' + JSON.stringify(nums));
+        assert.equal(dashes.length, 8, 'one unmarked subject x 8 students renders as explicit dash, got ' + dashes.length);
+        assert.equal(ws.rowCount, 4 + 8 + 2, 'legend rows appended');
+        const legend = String(ws.getRow(4 + 8 + 2).getCell(1).value);
+        assert(/no marked hours yet/.test(legend), legend);
+      }
       if (kind === 'consolidated') assert.deepEqual(names, ['Attendance', 'Marks', 'Status']);
     }
     assert.equal((await call('admin', 'GET', 'admin/export?class_id=1&kind=csv')).status, 400);
