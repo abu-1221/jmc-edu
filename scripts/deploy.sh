@@ -1,28 +1,35 @@
 #!/bin/bash
-# Deploy JMC EDU to Vercel prod. Fails before deploying if the APK artifact is missing or corrupted.
+# Deploy JMC EDU to Vercel prod. FAIL-CLOSED: aborts before any deploy unless the
+# persisted staging link is exactly the authorized edutrack project/team AND the
+# Vercel API confirms that project id maps to name "edutrack" in the same team.
+# Never re-links silently; run scripts/link-edutrack.sh explicitly if the link is missing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 APK=public/JMC-EDU.apk
 EXPECT=7891b182d094f9dce77ecbfb16ee651bcb16c33a9ccff2720da2e434230abbae
+WANT_PROJECT=prj_jA0rfE6yBvXa1VrXInL5vBhBAVwi
+WANT_TEAM=team_71XTlMdfzIGwJnjc0iIsfGUF
+WANT_NAME=edutrack
 [ -f "$APK" ] || { echo "PRE-DEPLOY FAIL: $APK missing"; exit 1; }
 ACTUAL=$(sha256sum "$APK" | cut -d' ' -f1)
 [ "$ACTUAL" = "$EXPECT" ] || { echo "PRE-DEPLOY FAIL: APK sha256 $ACTUAL != expected $EXPECT"; exit 1; }
+[ -f .vercel/project.json ] || { echo "PRE-DEPLOY FAIL: repo .vercel/project.json missing - run scripts/link-edutrack.sh first"; exit 1; }
 STAGE=/tmp/deploy-edutrack
 rm -rf "$STAGE"; mkdir -p "$STAGE"
-cp -r api public package.json vercel.json "$STAGE"/
-cp -r .vercel "$STAGE"/ 2>/dev/null || true
+cp -r api public package.json vercel.json .vercel "$STAGE"/
 [ -f "$STAGE/$APK" ] || { echo "PRE-DEPLOY FAIL: APK not staged"; exit 1; }
 cd "$STAGE"
-# Guard: staging must be linked to the real edutrack project; re-link if missing or wrong
-WANT_PROJECT=prj_jA0rfE6yBvXa1VrXInL5vBhBAVwi
-LINKED=$(python3 -c 'import json,sys;print(json.load(open(".vercel/project.json")).get("projectId",""))' 2>/dev/null || true)
-if [ "$LINKED" != "$WANT_PROJECT" ]; then
-  rm -rf .vercel
-  npx vercel@latest link --yes --project edutrack --token "$VERCEL_TOKEN" >/dev/null
-  rm -f .env.local
-  LINKED=$(python3 -c 'import json,sys;print(json.load(open(".vercel/project.json")).get("projectId",""))' 2>/dev/null || true)
-fi
-[ "$LINKED" = "$WANT_PROJECT" ] || { echo "PRE-DEPLOY FAIL: staging linked to $LINKED, not edutrack"; exit 1; }
+# Fail-closed target verification (no deploy may happen before every check passes)
+[ -f .vercel/project.json ] || { echo "PRE-DEPLOY FAIL: no persisted .vercel/project.json link"; exit 1; }
+LINKED_P=$(python3 -c 'import json;print(json.load(open(".vercel/project.json")).get("projectId",""))')
+LINKED_T=$(python3 -c 'import json;print(json.load(open(".vercel/project.json")).get("orgId",""))')
+[ "$LINKED_P" = "$WANT_PROJECT" ] || { echo "PRE-DEPLOY FAIL: linked project $LINKED_P != $WANT_PROJECT - aborting, NOT relinking"; exit 1; }
+[ "$LINKED_T" = "$WANT_TEAM" ] || { echo "PRE-DEPLOY FAIL: linked team $LINKED_T != $WANT_TEAM - aborting"; exit 1; }
+API_JSON=$(curl -sf -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v9/projects/$WANT_PROJECT") || { echo "PRE-DEPLOY FAIL: API lookup of $WANT_PROJECT failed"; exit 1; }
+API_NAME=$(printf '%s' "$API_JSON" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("name",""))')
+[ "$API_NAME" = "$WANT_NAME" ] || { echo "PRE-DEPLOY FAIL: API project name $API_NAME != $WANT_NAME - aborting"; exit 1; }
+echo "TARGET VERIFIED: $WANT_NAME ($WANT_PROJECT) team $WANT_TEAM"
+rm -f .env.local
 npx vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
 sleep 3
 CODE=$(curl -s -o /tmp/apk-live-check.apk -w '%{http_code}' https://edutrack-two-mauve.vercel.app/JMC-EDU.apk)
