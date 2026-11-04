@@ -674,7 +674,7 @@ async function pageSMark(){
     if(!markSel.class_id&&classes.length)markSel.class_id=classes[0].id;
     if(!markSel.hour){
       const istH=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kolkata'})).getHours();
-      markSel.hour=Math.min(Math.max(istH-8,1),6);
+      markSel.hour=Math.min(Math.max(istH-8,1),periodCount());
     }
     const d=await api('admin/roster?class_id='+markSel.class_id+'&date='+markSel.date+'&hour='+markSel.hour);
     markState={};markReason={};
