@@ -13,6 +13,16 @@ cp -r api public package.json vercel.json "$STAGE"/
 cp -r .vercel "$STAGE"/ 2>/dev/null || true
 [ -f "$STAGE/$APK" ] || { echo "PRE-DEPLOY FAIL: APK not staged"; exit 1; }
 cd "$STAGE"
+# Guard: staging must be linked to the real edutrack project; re-link if missing or wrong
+WANT_PROJECT=prj_jA0rfE6yBvXa1VrXInL5vBhBAVwi
+LINKED=$(python3 -c 'import json,sys;print(json.load(open(".vercel/project.json")).get("projectId",""))' 2>/dev/null || true)
+if [ "$LINKED" != "$WANT_PROJECT" ]; then
+  rm -rf .vercel
+  npx vercel@latest link --yes --project edutrack --token "$VERCEL_TOKEN" >/dev/null
+  rm -f .env.local
+  LINKED=$(python3 -c 'import json,sys;print(json.load(open(".vercel/project.json")).get("projectId",""))' 2>/dev/null || true)
+fi
+[ "$LINKED" = "$WANT_PROJECT" ] || { echo "PRE-DEPLOY FAIL: staging linked to $LINKED, not edutrack"; exit 1; }
 npx vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
 sleep 3
 CODE=$(curl -s -o /tmp/apk-live-check.apk -w '%{http_code}' https://edutrack-two-mauve.vercel.app/JMC-EDU.apk)
