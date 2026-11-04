@@ -326,3 +326,8 @@ body.dark .tabs .tab:not(.on){background:#191d2e;border-color:var(--line)}
 body.dark .mk-chip.st-locked small{color:#4ade80}
 body.dark .mg th[style*="e0e7ff"]{background:#2a3157 !important}
 body.dark .seg button.on{color:#a5a5ff}
+/* Robo a11y: 48dp touch targets for form fields and primary buttons; placeholder contrast >= 4.5:1 */
+input,select{min-height:48px}
+.btn:not(.sm){min-height:48px}
+::placeholder{color:#6a6a7d;opacity:1}
+body.dark ::placeholder{color:#a0a2b8;opacity:1}
