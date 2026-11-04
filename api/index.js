@@ -60,6 +60,7 @@ function verifyPassword(pw, stored) {
   } catch (e) { return false; }
 }
 
+const DUMMY_HASH = 's1$' + '00'.repeat(16) + '$' + '00'.repeat(64);
 /* ---------- http helpers ---------- */
 function json(res, code, obj) {
   res.statusCode = code;
@@ -74,6 +75,7 @@ function readBody(req) {
       try { resolve(data ? JSON.parse(data) : {}); } catch (e) { resolve({}); }
     });
     req.on('error', () => resolve({}));
+    req.on('close', () => resolve({}));
   });
 }
 /* ---------- v18: marks workflow (lock / unlock / submit) ---------- */
@@ -448,7 +450,11 @@ const cleanMobile = (m) => String(m || '').replace(/\D/g, '').replace(/^91(?=\d{
 
 /* ---------- handler ---------- */
 module.exports = async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  /* Same-origin only: the web app and the Android WebView both load from this site, so no cross-origin client needs the API. */
+  const reqOrigin = req.headers['origin'];
+  if (reqOrigin && (reqOrigin === 'https://edutrack-two-mauve.vercel.app' || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(reqOrigin))) {
+    res.setHeader('Access-Control-Allow-Origin', reqOrigin); res.setHeader('Vary', 'Origin');
+  }
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
@@ -470,9 +476,16 @@ module.exports = async (req, res) => {
       const b = await readBody(req);
       const mobile = cleanMobile(b.mobile);
       if (!mobile || !b.password) return json(res, 400, { error: 'Mobile number and password are required' });
+      /* per-account throttle (best effort, per server instance): stops one number being hammered from many IPs */
+      global._rlm = global._rlm || new Map();
+      const rm = global._rlm.get(mobile) || { n: 0, t: Date.now() };
+      if (Date.now() - rm.t > 600000) { rm.n = 0; rm.t = Date.now(); }
+      if (rm.n >= 8) return json(res, 429, { error: 'Too many attempts. Try again in a few minutes.' });
       const rows = await sql`SELECT id, name, role, password_hash FROM users WHERE mobile = ${mobile}`;
-      if (!rows.length || !verifyPassword(b.password, rows[0].password_hash))
-        return json(res, 401, { error: 'Invalid mobile number or password' });
+      /* always run one password hash, so unknown numbers cost the same time as wrong passwords (no number enumeration by timing) */
+      const okPw = verifyPassword(b.password, rows.length ? rows[0].password_hash : DUMMY_HASH);
+      if (!rows.length || !okPw) { rm.n++; global._rlm.set(mobile, rm); return json(res, 401, { error: 'Invalid mobile number or password' }); }
+      global._rlm.delete(mobile);
       const u = rows[0];
       const payload = { uid: u.id, role: u.role, name: u.name };
       if (u.role === 'student') {
@@ -1955,7 +1968,8 @@ module.exports = async (req, res) => {
 
     return json(res, 403, { error: 'Unknown role' });
   } catch (e) {
-    return json(res, 500, { error: 'Server error: ' + e.message });
+    console.error('api error', route, e && e.message);
+    return json(res, 500, { error: 'Something went wrong on our side. Please try again.' });
   }
 };
 

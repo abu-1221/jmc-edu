@@ -195,5 +195,18 @@ async function t(name, fn) { try { await fn(); results.push('PASS ' + name); } c
     assert.equal(outD.status, 403, 'incharge blocked outside dept');
     assert([403,404].includes((await call('stu', 'POST', 'admin/import-students', { class_id: 1, rows: [{ name: 'W', reg_no: '26IMP902' }] })).status), 'student blocked from import');
   });
+  await t('security: login throttle per number, no enumeration, same-origin CORS, no error leak', async () => {
+    const lg = (mobile, pw, ip, origin) => fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip, ...(origin ? { Origin: origin } : {}) }, body: JSON.stringify({ mobile, password: pw }) });
+    const a = await lg('9111111111', 'x', '10.9.0.1'); const b = await lg('9000000001', 'wrong-pass', '10.9.0.2');
+    assert.equal(a.status, 401); assert.equal(b.status, 401);
+    assert.deepEqual(await a.json(), await b.json(), 'unknown number and wrong password look identical');
+    let last; for (let i = 0; i < 9; i++) last = await lg('9000000007', 'bad' + i, '10.9.1.' + i);
+    assert.equal(last.status, 429, 'per-number throttle after repeated failures from many IPs');
+    const ok = await lg('9000000001', 'Pass@123', '10.9.0.3'); assert.equal(ok.status, 200, 'other accounts unaffected');
+    const foreign = await fetch(base + '/api/public/branding', { headers: { Origin: 'https://evil.example' } });
+    assert.equal(foreign.headers.get('access-control-allow-origin'), null, 'foreign origin gets no CORS grant');
+    const own = await fetch(base + '/api/public/branding', { headers: { Origin: 'https://edutrack-two-mauve.vercel.app' } });
+    assert.equal(own.headers.get('access-control-allow-origin'), 'https://edutrack-two-mauve.vercel.app');
+  });
   console.log(results.join('\n')); server.close(); process.exit(process.exitCode || 0);
 })().catch(e => { console.log(results.join('\n')); console.error('FATAL', e); process.exit(1); });
