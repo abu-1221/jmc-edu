@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://edutrack-two-mauve.vercel.app/sitemap.xml

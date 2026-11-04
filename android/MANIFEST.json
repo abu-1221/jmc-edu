@@ -33,5 +33,5 @@
     "10k-user capacity (plan-only; no live load approved)",
     "credential rotation (not approved)"
   ],
-  "holds": "APK swap/deploy/publish held by main; served APK unchanged"
+  "holds": "none - v7c published at /JMC-EDU.apk on 2026-11-04 with explicit user approval (WhatsApp 17:38 IST 'Ok daa yellamey Neeye panniru daa' after uninstall/re-login consequence disclosure); historical attendance/timetable records preserved"
 }

@@ -234,7 +234,7 @@ async function pageAttendance(){
       const byDate={};
       h.history.forEach(r=>{ (byDate[r.date]=byDate[r.date]||{})[r.hour]=r; });
       const dates=Object.keys(byDate).sort().reverse();
-      const maxHour=Math.max(5,...h.history.map(r=>r.hour));
+      const maxHour=Math.max(periodCount(),...h.history.map(r=>r.hour));
       html+='<div class="card"><div class="legend">'+['P','A','N','H','L','O'].map(k=>'<span class="bdg '+k+'">'+k+'</span> '+STATUS_NAME[k]).join('')+'</div></div>';
       if(!dates.length){ html+=empty('No attendance recorded yet.'); }
       else {
@@ -682,7 +682,7 @@ async function pageSMark(){
     let html=hd('Mark Attendance',d.subject?'Hour '+d.hour+' · '+d.subject.name+' ('+d.subject.code+')':'No subject in this slot');
     html+='<div class="card"><div class="row" style="gap:8px;align-items:flex-end">'+
       '<div style="flex:1"><label style="margin-top:0">Date</label><input type="date" id="md" value="'+d.date+'"></div>'+
-      '<div style="width:104px"><label style="margin-top:0">Hour</label><select id="mh">'+Array.from({length:Math.max(periodCount(),8)},(_,i)=>i+1).map(h=>'<option value="'+h+'"'+(h===d.hour?' selected':'')+'>Hour '+h+'</option>').join('')+'</select></div></div>'+
+      '<div style="width:104px"><label style="margin-top:0">Hour</label><select id="mh">'+Array.from({length:periodCount()},(_,i)=>i+1).map(h=>'<option value="'+h+'"'+(h===d.hour?' selected':'')+'>Hour '+h+'</option>').join('')+'</select></div></div>'+
       (classes.length>1?'<label>Class</label><select id="mc">'+classes.map(c=>'<option value="'+c.id+'"'+(c.id===markSel.class_id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select>':'')+
       '<div class="muted" style="margin-top:8px">Day order: Day '+d.dayOrder+'</div></div>';
     if(!d.subject){

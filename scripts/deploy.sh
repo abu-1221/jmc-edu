@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 APK=public/JMC-EDU.apk
-EXPECT=a2eb24ccd74d9c65a62f0cdfa70a4307fe82c998167cf629e0548c9a4b823b86
+EXPECT=7891b182d094f9dce77ecbfb16ee651bcb16c33a9ccff2720da2e434230abbae
 [ -f "$APK" ] || { echo "PRE-DEPLOY FAIL: $APK missing"; exit 1; }
 ACTUAL=$(sha256sum "$APK" | cut -d' ' -f1)
 [ "$ACTUAL" = "$EXPECT" ] || { echo "PRE-DEPLOY FAIL: APK sha256 $ACTUAL != expected $EXPECT"; exit 1; }
