@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 0447fb8951997bbd416473960b5af4fa119926e7
+          ref: e7c559b70f3ec39e1090e15a0acd0073c558e346
           persist-credentials: false
       - name: Download and verify exact BDU artifacts
         env:
@@ -21,30 +21,37 @@ jobs:
           gh release download bdu-edu-v1.1 -R abu-1221/jmc-edu -p BDU-EDU-v1.1-logo.apk --clobber
           mv BDU-EDU-v1.1-logo.apk new.apk
           echo 'a71e2ed2def29e7b3c09d22cff170d7a5669f3e0f1e146b39d836d6f9de39c74  new.apk' | sha256sum -c -
-      - name: Enable KVM
+          echo '92c5428d6ae418e5233f0771e56b685370c9231b8f92a9dff9a1b2696c01e08c  test/native-probe/BDU-private-probe.apk' | sha256sum -c -
+      - name: Boot disposable Android emulator
+        timeout-minutes: 4
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Mask temporary test credential
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'emulator' 'system-images;android-34;google_apis;x86_64' >/dev/null || true
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n bdu -k 'system-images;android-34;google_apis;x86_64' --force
+          nohup "$ANDROID_HOME/emulator/emulator" -avd bdu -no-window -noaudio -no-boot-anim -gpu swiftshader_indirect -no-snapshot >/tmp/bdu-emulator.log 2>&1 &
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 120 adb wait-for-device
+          for n in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Credential-free actual WebView readiness
+        id: probe
+        run: python3 test/native-probe/run.py probe
+      - name: Conditional exact update and read-only roles
+        if: steps.probe.outcome == 'success'
         env:
           BDU_PASSWORD: ${{ secrets.BDU_NATIVE_TEST_PASSWORD }}
+        run: python3 test/native-probe/run.py verify
+      - name: Remove emulator secret and private probe
+        if: always()
         run: |
-          test -n "$BDU_PASSWORD"
-          echo "::add-mask::$BDU_PASSWORD"
-      - name: Verify exact Android app update and read-only modules
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          BDU_PASSWORD: ${{ secrets.BDU_NATIVE_TEST_PASSWORD }}
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          force-avd-creation: true
-          emulator-options: -no-window -noaudio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
-          disable-animations: true
-          script: python3 test/bdu-native-readonly.py
+          rm -f /tmp/bdu-native-secret
+          adb shell rm -f /data/local/tmp/bdu-test-secret || true
+          adb uninstall edu.bu.probe || true
+          adb emu kill || true
       - name: Private evidence only
         if: always()
         uses: actions/upload-artifact@v4
