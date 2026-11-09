@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 2f89dbb88b673105c060bb1fcdbeb45c5f654726
+          ref: 0447fb8951997bbd416473960b5af4fa119926e7
           persist-credentials: false
       - name: Download and verify exact BDU artifacts
         env:
