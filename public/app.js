@@ -93,7 +93,7 @@ function bnav(items,active){
 }
 const BNAV_S=[{r:'home',i:'home',n:'Home'},{r:'att',i:'att',n:'Attend'},{r:'result',i:'res',n:'Result'},{r:'fees',i:'fee',n:'Fees'},{r:'more',i:'more',n:'More'}];
 const BNAV_T=[{r:'s/home',i:'home',n:'Home'},{r:'s/mark',i:'mark',n:'Mark'},{r:'s/marks',i:'marks',n:'Marks'},{r:'s/manage',i:'man',n:'Manage'},{r:'more',i:'more',n:'More'}];
-const bnavFor=(active)=>bnav(USER.role==='student'?BNAV_S:BNAV_T,active);
+const bnavFor=(active)=>USER?bnav(USER.role==='student'?BNAV_S:BNAV_T,active):'';
 function drawerHTML(profile){
   const nm=profile?.name||USER.name||'';
   const roleLbl=USER.role==='student'?((profile?.class_name||'')+(profile?.reg_no?' · '+profile.reg_no:'')):roleName(USER.role);
