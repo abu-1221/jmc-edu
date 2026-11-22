@@ -1121,23 +1121,27 @@ async function pageSLibrary(){
     document.querySelectorAll('[data-return]').forEach(x=>x.onclick=async()=>{try{await api('admin/library-return',{method:'POST',body:{id:Number(x.dataset.return)}});pageSLibrary();}catch(e){document.getElementById('actionmsg').innerHTML='<div class="err">'+esc(e.message)+'</div>';}});
   } catch(e){ $app.innerHTML=hd('Library Desk')+errPage(e)+bnavFor(''); }
 }
-let semCls=0;
+let semCls=0,semesterRenderGeneration=0;
 async function pageSSemester(){
+  const ep=RENDER_EPOCH,gen=++semesterRenderGeneration;
+  const alive=()=>ep===RENDER_EPOCH&&gen===semesterRenderGeneration;
   loading();
   try {
     const classes=await ensureClasses();
-    const college=await api('admin/college');
-    if(!semCls)semCls=markSel.class_id||manageCls||(classes.length?classes[0].id:0);
+    if(!alive())return;
+    if(!classes.some(c=>Number(c.id)===Number(semCls)))semCls=classes.some(c=>Number(c.id)===Number(markSel.class_id))?Number(markSel.class_id):(classes.length?classes[0].id:0);
     const cid=semCls;
-    const subs=cid?(await api('admin/subjects?class_id='+cid)).subjects:[];
+    const [roster,subjects]=cid?await Promise.all([api('admin/students?class_id='+cid),api('admin/subjects?class_id='+cid)]):[{students:[]},{subjects:[]}];
+    if(!alive())return;
+    const students=roster.students,subs=subjects.subjects;
     let html=hd('Semester Results','Enter and publish external marks')+
       (classes.length>1?'<div class="card" style="padding:10px 12px"><label style="margin-top:0">Class</label><select id="scl" style="margin:0">'+classes.map(x=>'<option value="'+x.id+'"'+(x.id===cid?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>':'');
-    html+='<div class="card"><h3>External marks</h3>'+selectF('student','Student',college.students.map(x=>'<option value="'+x.id+'">'+esc(x.name)+' ('+esc(x.reg_no)+')</option>').join(''))+selectF('subject','Subject',subs.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join(''))+field('score','External marks /75','number','min="0" max="75" step="0.5"')+'<label style="text-transform:none;letter-spacing:0"><input type="checkbox" id="publish" style="width:auto"> Publish to student</label><button class="btn" id="saveext">Save external result</button></div>';
+    html+='<div class="card"><h3>External marks</h3>'+selectF('student','Student',students.map(x=>'<option value="'+x.id+'">'+esc(x.name)+' ('+esc(x.reg_no)+')</option>').join(''))+selectF('subject','Subject',subs.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join(''))+field('score','External marks /75','number','min="0" max="75" step="0.5"')+'<label style="text-transform:none;letter-spacing:0"><input type="checkbox" id="publish" style="width:auto"> Publish to student</label><button class="btn" id="saveext">Save external result</button></div>';
     html+='<div class="card" id="actionmsg"></div>';
     $app.innerHTML=html+bnavFor('');
     const scl=document.getElementById('scl'); if(scl)scl.onchange=e=>{semCls=parseInt(e.target.value);pageSSemester();};
     document.getElementById('saveext').onclick=()=>saveCollege('external',{student_id:val('student'),subject_id:val('subject'),external_marks:val('score'),published:document.getElementById('publish').checked},'Result saved');
-  } catch(e){ $app.innerHTML=hd('Semester Results')+errPage(e)+bnavFor(''); }
+  } catch(e){ if(!alive())return; $app.innerHTML=hd('Semester Results')+errPage(e)+bnavFor(''); }
 }
 async function pageSFees(){
   if(!isAdmin()){ $app.innerHTML=hd('Fee Ledger')+'<div class="card"><p class="muted">The fee ledger is available to the Director and Admin only.</p></div>'+bnavFor('more'); return; }
