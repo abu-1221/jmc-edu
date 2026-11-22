@@ -43,7 +43,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--brand);border-co
 .bnav a .ic{display:block;font-size:19px;margin-bottom:2px}
 .bnav a.on{color:var(--brand)}
 .bnav a.on .ic{transform:translateY(-1px)}
-@media(min-width:480px){.bnav{max-width:480px;left:50%;transform:translateX(-50%)}}
+@media(min-width:480px){.bnav{width:100%;max-width:480px;left:50%;right:auto;transform:translateX(-50%)}}
 /* drawer */
 .ovl{position:fixed;inset:0;background:rgba(15,10,40,.45);z-index:60;opacity:0;pointer-events:none;transition:opacity .22s}
 .ovl.open{opacity:1;pointer-events:auto}
@@ -331,3 +331,13 @@ input,select{min-height:48px}
 .btn:not(.sm){min-height:48px}
 ::placeholder{color:#6a6a7d;opacity:1}
 body.dark ::placeholder{color:#a0a2b8;opacity:1}
+/* Spacing fallback for Android WebViews without flex gap support. */
+.no-flex-gap .row>*+*,.no-flex-gap .rosteritem>*+*,.no-flex-gap .mk-top>*+*{margin-left:10px}
+.no-flex-gap .titem>*+*,.no-flex-gap .module>*+*,.no-flex-gap .ditem>*+*{margin-left:13px}
+.no-flex-gap .greet>*+*{margin-left:12px}
+.no-flex-gap .bigatt>*+*{margin-left:16px}
+.no-flex-gap .stat3>*+*,.no-flex-gap .tabs>*+*{margin-left:8px}
+.no-flex-gap .daytabs>*+*{margin-left:5px}
+.no-flex-gap .qgrid{padding-left:11px;padding-right:11px}
+.no-flex-gap .qgrid>a{margin:5px}
+.no-flex-gap .mk-chips>*+*,.no-flex-gap .mk-tot>*+*{margin-left:6px}

@@ -246,7 +246,11 @@ async function t(name, fn) { try { await fn(); results.push('PASS ' + name); } c
     await db.query("UPDATE users SET role='staff' WHERE id=$1", [uid]); await db.query('DELETE FROM users WHERE id=$1', [uid]); assert.equal(await probe(l2.token), 401, 'deleted account token is rejected');
     const uid2 = await mk('9777000002'); const body = Buffer.from(JSON.stringify({ uid: uid2, role: 'staff', name: 'legacy', exp: Date.now() + 864e5 })).toString('base64url');
     const legacy = body + '.' + require('crypto').createHmac('sha256', 'test-secret').update(body).digest('base64url');
-    assert.notEqual(await probe(legacy), 401, 'pre-change token (no fingerprint) still works before the cutoff date');
+    if (Date.now() <= Date.parse('2026-11-12T00:00:00Z')) {
+      assert.notEqual(await probe(legacy), 401, 'legacy token works only during the documented grace period');
+    } else {
+      assert.equal(await probe(legacy), 401, 'legacy token is rejected after the documented cutoff');
+    }
     const unsigned = body + '.AAAA'; assert.equal(await probe(unsigned), 401, 'unsigned token rejected');
     const forged = Buffer.from(JSON.stringify({ uid: uid2, role: 'admin', name: 'f', exp: Date.now() + 864e5 })).toString('base64url') + '.' + legacy.split('.')[1]; assert.equal(await probe(forged), 401, 'payload-tampered/pv-stripped token with old MAC rejected');
   });

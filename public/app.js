@@ -12,8 +12,14 @@ const $app = document.getElementById('app');
 const $ovl = document.getElementById('ovl');
 const $drawer = document.getElementById('drawer');
 const $sheet = document.getElementById('sheet');
+// Older Android WebViews parse gap but do not apply it to flex layouts.
+(function(){const f=document.createElement('div');f.style.cssText='display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden';f.appendChild(document.createElement('div'));f.appendChild(document.createElement('div'));document.body.appendChild(f);document.body.classList.toggle('no-flex-gap',f.scrollHeight!==1);f.remove();})();
 let TOKEN = localStorage.getItem('et_token') || '';
 let USER = null;
+let ATT_LIMITS = {}, ATT_LIMITS_AT = 0, ATT_LIMITS_LOADING = false;
+const attRule = p => p==null ? '' : ATT_LIMITS.redo_below!=null && p<ATT_LIMITS.redo_below ? 'Redo' : ATT_LIMITS.continuation_below!=null && p<ATT_LIMITS.continuation_below ? 'Continuation' : '';
+const attColor = p => p==null ? 'var(--muted)' : attRule(p)==='Redo' ? 'var(--bad)' : attRule(p) ? 'var(--warn)' : 'var(--brand)';
+const attLimitsText = () => ATT_LIMITS.unavailable ? 'Attendance review limits unavailable' : [ATT_LIMITS.continuation_below!=null?'Continuation below '+ATT_LIMITS.continuation_below+'%':'',ATT_LIMITS.redo_below!=null?'Redo below '+ATT_LIMITS.redo_below+'%':''].filter(Boolean).join(' · ') || 'No attendance review limits set';
 /* Render epoch: route() bumps this on every navigation, so an async page render
    that finishes after the user has moved on can abort instead of painting over
    the page that replaced it (stale-render guard). */
@@ -53,13 +59,14 @@ async function api(path, opts = {}) {
   } catch (e) {
     throw new Error('Could not reach the server. Check your connection and tap Retry.');
   }
-  if (res.status === 401) { logout(true); throw new Error('Please log in again'); }
+  if (res.status === 401 && path !== 'login') { logout(true); throw new Error('Please log in again'); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Something went wrong');
+  if(path==='admin/settings' && opts.method==='POST') ATT_LIMITS_AT=0;
   return data;
 }
 function logout(silent){
-  TOKEN=''; USER=null;
+  TOKEN=''; USER=null; ATT_LIMITS={}; ATT_LIMITS_AT=0;
   localStorage.removeItem('et_token'); localStorage.removeItem('et_user');
   closeDrawer(); closeSheet();
   if(!silent) location.hash='#/login'; else route();
@@ -70,7 +77,7 @@ const isStaff = () => rank()>=1;
 const isAdmin = () => rank()>=3;
 const isSuper = () => rank()>=4;
 const isAdminPlus = () => rank()>=3;
-const roleName=(r)=>({student:'Student',staff:'Staff',incharge:'Department In-Charge',admin:roleLabel(),superadmin:'Super Admin'})[r]||r;
+const roleName=(r)=>({student:'Student',staff:'Staff',incharge:'Department In-Charge',admin:roleLabel(),superadmin:'Super Admin',parent:'Parent'})[r]||r;
 function applyDark(){document.body.classList.toggle('dark',localStorage.getItem('et_dark')==='1');}
 function toggleDark(){localStorage.setItem('et_dark',localStorage.getItem('et_dark')==='1'?'0':'1');applyDark();drawerProfile=null;openDrawer();}
 applyDark();
@@ -93,7 +100,8 @@ function bnav(items,active){
 }
 const BNAV_S=[{r:'home',i:'home',n:'Home'},{r:'att',i:'att',n:'Attend'},{r:'result',i:'res',n:'Result'},{r:'fees',i:'fee',n:'Fees'},{r:'more',i:'more',n:'More'}];
 const BNAV_T=[{r:'s/home',i:'home',n:'Home'},{r:'s/mark',i:'mark',n:'Mark'},{r:'s/marks',i:'marks',n:'Marks'},{r:'s/manage',i:'man',n:'Manage'},{r:'more',i:'more',n:'More'}];
-const bnavFor=(active)=>USER?bnav(USER.role==='student'?BNAV_S:BNAV_T,active):'';
+const BNAV_P=[{r:'p/home',i:'home',n:'Home'},{r:'profile',i:'prof',n:'Profile'}];
+const bnavFor=(active)=>USER?bnav(USER.role==='student'?BNAV_S:USER.role==='parent'?BNAV_P:BNAV_T,active):'';
 function drawerHTML(profile){
   const nm=profile?.name||USER.name||'';
   const roleLbl=USER.role==='student'?((profile?.class_name||'')+(profile?.reg_no?' · '+profile.reg_no:'')):roleName(USER.role);
@@ -106,6 +114,8 @@ function drawerHTML(profile){
     h+='<div class="dsec">Academics</div>'+item('home','home','Home')+item('att','att','Attendance')+item('timetable','tt','Time Table')+item('result','res','Results & Marks')+item('exams','cal','Exams')+item('analytics','mark','My Analytics')+item('cgpa','sem','CGPA Calculator')+item('materials','lib','Study Materials')+item('announce','abs','Announcements')+item('quizzes','mark','Quizzes')+item('assignments','cal','Assignments')+item('progress','res','Progress Card')+item('idcard','fac','Digital ID Card');
     h+='<div class="dsec">Campus</div>'+item('faculty','fac','Faculty & Syllabus')+item('calendar','cal','College Calendar')+item('library','lib','Library')+item('absences','abs','Absence Record');
     h+='<div class="dsec">Account</div>'+item('fees','fee','Exam Fees')+item('profile','prof','My Profile');
+  } else if(USER.role==='parent'){
+    h+='<div class="dsec">Family</div>'+item('p/home','home','Parent View')+item('profile','prof','My Profile');
   } else {
     h+='<div class="dsec">'+(isAdmin()?'Staff area':'Work')+'</div>'+item('s/home','home','Home')+item('s/mark','mark','Mark Attendance')+item('s/marks','marks','Enter Marks')+item('s/manage','man','Students & Subjects');
     h+='<div class="dsec">College</div>'+item('s/college','col','College Records')+item('s/library','lib','Library Desk')+item('s/semester','sem','Semester Results')+(isAdmin()?item('s/fees','fee','Fee Ledger'):'')+item('materials','lib','Study Materials')+item('announce','abs','Announcements');
@@ -137,7 +147,12 @@ document.addEventListener('click',e=>{
   if(!t)return;
   if(t.hasAttribute('data-menu'))openDrawer();
   else if(t.hasAttribute('data-close'))closeDrawer();
-  else if(t.hasAttribute('data-logout')){ if(confirm('Logout of '+BRAND.app_name+'?')){ closeDrawer(); logout(); } }
+  else if(t.hasAttribute('data-logout')){
+    closeDrawer();
+    openSheet('<h3>Log out of '+esc(BRAND.app_name)+'?</h3><p class="muted">You can sign in again with the same account.</p><button class="btn" id="confirmLogout">Log out</button><button class="btn ghost" id="cancelLogout">Stay signed in</button>');
+    document.getElementById('confirmLogout').onclick=()=>logout();
+    document.getElementById('cancelLogout').onclick=()=>closeSheet();
+  }
   else if(t.hasAttribute('data-dark'))toggleDark();
   else if(t.hasAttribute('data-back'))history.back();
 });
@@ -184,7 +199,7 @@ function pageLogin(){
 function ringSVG(pct){
   const p=pct==null?0:Math.max(0,Math.min(100,pct));
   const r=44,c=2*Math.PI*r,off=c*(1-p/100);
-  return '<div class="ring"><svg width="104" height="104"><circle cx="52" cy="52" r="'+r+'" stroke="#e9e9f4" stroke-width="9" fill="none"/><circle cx="52" cy="52" r="'+r+'" stroke="'+(p>=75?'#16a34a':p>=60?'#d97706':'#dc2626')+'" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="'+c+'" stroke-dashoffset="'+off+'"/></svg><div class="txt"><b>'+(pct==null?'--':pct+'%')+'</b><span>ATTEND</span></div></div>';
+  return '<div class="ring"><svg width="104" height="104"><circle cx="52" cy="52" r="'+r+'" stroke="#e9e9f4" stroke-width="9" fill="none"/><circle cx="52" cy="52" r="'+r+'" stroke="'+attColor(pct)+'" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="'+c+'" stroke-dashoffset="'+off+'"/></svg><div class="txt"><b>'+(pct==null?'--':pct+'%')+'</b><span>ATTEND</span></div></div>';
 }
 const STATUS_LETTER={present:'P',absent:'A',leave:'L',od:'O',holiday:'H'};
 const STATUS_NAME={P:'Present',A:'Absent',N:'Not entered',H:'Holiday',L:'Leave',O:'On duty'};
@@ -198,8 +213,8 @@ async function pageHome(){
     let html = hd('Home','',{right:'<span style="width:38px"></span>'}) +
       '<div class="greet"><div class="av">'+initial(s.name)+'</div><div><b>Hey, '+esc(s.name)+'</b><span>'+esc(s.class_name)+(s.reg_no?' · '+esc(s.reg_no):'')+'</span></div></div>';
     html += '<div class="card"><div class="row"><h3 style="margin:0">Today &middot; '+fmtDate(d.today)+'</h3><span class="pill info">'+d.todayClasses.length+' hrs today</span></div></div>';
-    html += '<div class="card"><div class="bigatt">'+ringSVG(d.overall.pct)+'<div><b style="font-size:15px">Overall attendance</b><div class="muted">Present '+d.overall.present+' &middot; Absent '+(d.overall.total-d.overall.present)+' of '+d.overall.total+' hrs</div><div class="muted">Minimum required: 75%</div><a href="#/att" style="color:var(--link);font-weight:800;font-size:12.5px">View details &rsaquo;</a></div></div></div>';
-    if(d.overall.pct!==null&&d.overall.pct<75)html+='<div class="card" style="border:1.5px solid var(--bad)"><b style="color:var(--bad)"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><path d="M12 3 2 20h20Z"/><path d="M12 10v4M12 17.5v.5"/></svg> Attendance shortage</b><div class="muted" style="margin-top:4px">Overall attendance is '+d.overall.pct+'% - below the 75% minimum. Attend regularly to stay eligible for exams.</div></div>';
+    html += '<div class="card"><div class="bigatt">'+ringSVG(d.overall.pct)+'<div><b style="font-size:15px">Overall attendance</b><div class="muted">Present '+d.overall.present+' &middot; Absent '+(d.overall.total-d.overall.present)+' of '+d.overall.total+' hrs</div><div class="muted">'+esc(attLimitsText())+'</div><a href="#/att" style="color:var(--link);font-weight:800;font-size:12.5px">View details &rsaquo;</a></div></div></div>';
+    if(attRule(d.overall.pct))html+='<div class="card" style="border:1.5px solid var(--bad)"><b style="color:var(--bad)"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><path d="M12 3 2 20h20Z"/><path d="M12 10v4M12 17.5v.5"/></svg> Attendance review: '+esc(attRule(d.overall.pct))+'</b><div class="muted" style="margin-top:4px">Overall attendance is '+d.overall.pct+'%. '+esc(attLimitsText())+'. Limits are set by the '+esc(roleLabel())+'.</div></div>';
     if(feed)html+='<div class="card"><h3>Updates</h3>'+(feed.attendanceToday?'<div class="drow"><span>Attendance today</span><b>'+feed.attendanceToday+' hour'+(feed.attendanceToday>1?'s':'')+' marked</b></div>':'<div class="muted">No attendance marked yet today.</div>')+(feed.recentMarks&&feed.recentMarks.length?feed.recentMarks.map(m=>'<div class="drow"><span>'+esc(m.subject)+' &middot; '+esc(m.assessment)+'</span><b>'+m.marks_obtained+' / '+m.max_marks+'</b></div>').join(''):'')+'<a href="#/announce" style="color:var(--link);font-weight:800;font-size:12.5px;display:inline-block;margin-top:8px">Announcements &rsaquo;</a></div>';
     html += '<div class="secttl"><span>Today&rsquo;s classes</span><a href="#/timetable" style="color:var(--link);font-size:12px;font-weight:800">Full timetable</a></div>';
     html += '<div class="scards">' + (d.todayClasses.length ? d.todayClasses.map((c,i)=>{
@@ -228,7 +243,7 @@ async function pageAttendance(){
         const pct=s.total?Math.round(s.present/s.total*1000)/10:null;
         return '<div class="scard '+acc(i)+'"><div class="top"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg> '+esc(s.subject)+'</div><div class="body">'+
           '<div class="stat3" style="margin-top:0"><div><b>'+s.total+'</b><span>TOTAL HRS</span></div><div><b style="color:var(--ok)">'+s.present+'</b><span>PRESENT</span></div><div><b style="color:var(--bad)">'+(s.total-s.present)+'</b><span>ABSENT</span></div></div>'+
-          '<div class="row" style="margin-top:8px"><span class="muted">'+esc(s.code)+(s.is_elective?' · Elective':'')+'</span><b style="color:'+(pct>=75?'var(--ok)':pct==null?'var(--muted)':'var(--bad)')+'">'+(pct==null?'--':pct+'%')+'</b></div><div class="bar"><div style="width:'+(pct||0)+'%"></div></div></div></div>';
+          '<div class="row" style="margin-top:8px"><span class="muted">'+esc(s.code)+(s.is_elective?' · Elective':'')+'</span><b style="color:'+attColor(pct)+'">'+(pct==null?'--':pct+'%')+'</b></div><div class="bar"><div style="width:'+(pct||0)+'%"></div></div></div></div>';
       }).join('')+'</div>';
     } else {
       const byDate={};
@@ -656,11 +671,11 @@ async function pageSHome(){
     html+='<div class="card"><div class="stat3">'+
       '<div><b>'+d.students+'</b><span>STUDENTS</span></div>'+
       '<div><b>'+d.subjects+'</b><span>SUBJECTS</span></div>'+
-      '<div><b style="color:'+(p==null?'var(--muted)':p>=75?'var(--ok)':'var(--bad)')+'">'+(p===null?'--':p+'%')+'</b><span>ATTENDANCE</span></div></div></div>';
+      '<div><b style="color:'+attColor(p)+'">'+(p===null?'--':p+'%')+'</b><span>ATTENDANCE</span></div></div></div>';
     html+='<div class="card"><h3>Today\'s hours marked</h3>'+(d.markedHours.length?d.markedHours.map(h=>'<div class="drow"><span>Hour '+h.hour+'</span><b>'+h.n+' marked</b></div>').join(''):'<div class="empty">No attendance marked yet today.</div>')+'</div>';
     html+='<div class="card"><a class="btn" href="#/s/mark">Mark attendance now</a></div>';
     if(pend)html+='<div class="card" style="border:2px solid var(--warn)"><div class="row"><b>'+pend+' marks edit request'+(pend>1?'s':'')+' waiting</b><a class="btn sm" style="margin-top:0" href="#/s/approvals">Review</a></div></div>';
-    html+='<div class="qgrid"><a href="#/s/marks"><span class="qi"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><path d="m12 3 2.7 5.8 6.3.7-4.7 4.3 1.3 6.2-5.6-3.2-5.6 3.2 1.3-6.2L3 9.5l6.3-.7Z"/></svg></span>Marks</a><a href="#/s/manage"><span class="qi"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></span>Manage</a><a href="#/s/college"><span class="qi"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><path d="M3 21h18M4 18h16M6 18v-7M10 18v-7M14 18v-7M18 18v-7M2 10 12 4l10 6Z"/></svg></span>College</a><a href="#/s/fees"><span class="qi">&#8377;</span>Fees</a>'+(rank()>=2?'<a href="#/s/consol"><span class="qi"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><path d="M3 21h18"/><rect x="5" y="10" width="3.5" height="8"/><rect x="10.5" y="5" width="3.5" height="13"/><rect x="16" y="13" width="3.5" height="5"/></svg></span>All marks</a>':'')+(isAdmin()?'<a href="#/s/approvals"><span class="qi"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><circle cx="8" cy="15" r="4"/><path d="m10.9 12.1 8.6-8.6M17 5l2.5 2.5M14 8l2 2"/></svg></span>Requests'+(pend?' ('+pend+')':'')+'</a>':'')+'</div>';
+    html+='<div class="qgrid"><a href="#/s/marks"><span class="qi"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><path d="m12 3 2.7 5.8 6.3.7-4.7 4.3 1.3 6.2-5.6-3.2-5.6 3.2 1.3-6.2L3 9.5l6.3-.7Z"/></svg></span>Marks</a><a href="#/s/manage"><span class="qi"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></span>Manage</a><a href="#/s/college"><span class="qi"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><path d="M3 21h18M4 18h16M6 18v-7M10 18v-7M14 18v-7M18 18v-7M2 10 12 4l10 6Z"/></svg></span>College</a>'+(isAdmin()?'<a href="#/s/fees"><span class="qi">&#8377;</span>Fees</a>':'')+(rank()>=2?'<a href="#/s/consol"><span class="qi"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><path d="M3 21h18"/><rect x="5" y="10" width="3.5" height="8"/><rect x="10.5" y="5" width="3.5" height="13"/><rect x="16" y="13" width="3.5" height="5"/></svg></span>All marks</a>':'')+(isAdmin()?'<a href="#/s/approvals"><span class="qi"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><circle cx="8" cy="15" r="4"/><path d="m10.9 12.1 8.6-8.6M17 5l2.5 2.5M14 8l2 2"/></svg></span>Requests'+(pend?' ('+pend+')':'')+'</a>':'')+'</div>';
     $app.innerHTML=html+bnavFor('s/home');
   } catch(e){ $app.innerHTML=hd('Staff Home')+errPage(e)+bnavFor('s/home'); }
 }
@@ -684,7 +699,7 @@ async function pageSMark(){
       '<div style="flex:1"><label style="margin-top:0">Date</label><input type="date" id="md" value="'+d.date+'"></div>'+
       '<div style="width:104px"><label style="margin-top:0">Hour</label><select id="mh">'+Array.from({length:periodCount()},(_,i)=>i+1).map(h=>'<option value="'+h+'"'+(h===d.hour?' selected':'')+'>Hour '+h+'</option>').join('')+'</select></div></div>'+
       (classes.length>1?'<label>Class</label><select id="mc">'+classes.map(c=>'<option value="'+c.id+'"'+(c.id===markSel.class_id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select>':'')+
-      '<div class="muted" style="margin-top:8px">Day order: Day '+d.dayOrder+'</div></div>';
+      '<div class="muted" style="margin-top:8px">Day order: '+(d.dayOrder?'Day '+d.dayOrder:'Not scheduled')+'</div></div>';
     if(!d.subject){
       html+='<div class="card"><div class="empty">No class scheduled for '+fmtDate(d.date)+', Hour '+d.hour+(d.weekday===0?' (Sunday)':'')+'.<br>Pick another date or hour.</div></div>';
     } else {
@@ -874,7 +889,7 @@ async function pageConsol(){
       '<div class="seg">'+tabs.map(t=>'<button data-tab="'+t[0]+'" class="'+(csState.tab===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>'+
       '<button class="btn ghost sm" id="cxl" style="margin-top:10px">Download Excel (.xlsx)</button><span id="cxm" class="muted" style="margin-left:8px"></span></div>';
     const pct=(a)=>a.total?Math.round(a.present/a.total*1000)/10:null;
-    const cellP=(p)=>p===null?'-':'<span class="'+(p<75?'failc':'')+'">'+p+'%</span>';
+    const cellP=(p)=>p===null?'-':'<span class="'+(attRule(p)?'failc':'')+'">'+p+'%</span>';
     let tbl='';
     if(!D.subjects.length)tbl='<div class="empty">No subjects in this class.</div>';
     else if(csState.tab==='status'){
@@ -884,7 +899,7 @@ async function pageConsol(){
       tbl='<label style="margin-top:0">Subject</label><select id="csub">'+D.subjects.map(x=>'<option value="'+x.id+'"'+(x.id===csState.subject?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select><div class="tblwrap rt" style="margin-top:10px"><table class="mg rt"><thead><tr><th class="nm">Student</th>'+A.filter(a=>a.core).map(a=>'<th>'+a.short+'<br><span class="mx">'+(s.sheets[a.key].status==='locked'?'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>':s.sheets[a.key].status==='unlocked'?'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.8-1.3"/></svg>':'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>')+' / '+a.max+'</span></th>').join('')+'<th>Att %</th><th>Internal<br><span class="mx">/ 25</span></th><th>Result</th></tr></thead><tbody>'+
         D.students.map(st=>{const p=st.per[s.id];return '<tr><td class="nm"><b>'+esc(st.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(st.reg_no)+'</span></td>'+A.filter(a=>a.core).map(a=>{const v=p.marks[a.key];return '<td class="'+(a.key.startsWith('Internal')&&v!==undefined&&v<cfg.cia_pass?'failc':'')+'">'+(v===undefined?'-':v)+'</td>';}).join('')+'<td>'+cellP(pct(p.att))+'</td><td><b>'+(p.internal===null?'-':p.internal.toFixed(2))+'</b></td><td>'+(s.submitted?(p.final!==null&&p.final>=cfg.internal_pass?'<span class="pill ok">Internal pass</span>':'<span class="pill bad">Below pass</span>'):'<span class="pill grey">Waiting</span>')+'</td></tr>';}).join('')+'</tbody></table></div>';
     } else if(csState.tab==='att'){
-      tbl='<div class="tblwrap rt"><table class="mg rt"><thead><tr><th class="nm">Student</th>'+D.subjects.map(s=>'<th>'+esc(s.code)+'<br><span class="mx">'+esc(s.name.slice(0,14))+'</span></th>').join('')+'<th>Overall</th></tr></thead><tbody>'+D.students.map(st=>'<tr><td class="nm"><b>'+esc(st.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(st.reg_no)+'</span></td>'+D.subjects.map(s=>'<td>'+cellP(pct(st.per[s.id].att))+'</td>').join('')+'<td><b>'+cellP(st.attPct)+'</b></td></tr>').join('')+'</tbody></table></div><div class="muted" style="margin-top:8px">Red means below 75%.</div>';
+      tbl='<div class="tblwrap rt"><table class="mg rt"><thead><tr><th class="nm">Student</th>'+D.subjects.map(s=>'<th>'+esc(s.code)+'<br><span class="mx">'+esc(s.name.slice(0,14))+'</span></th>').join('')+'<th>Overall</th></tr></thead><tbody>'+D.students.map(st=>'<tr><td class="nm"><b>'+esc(st.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(st.reg_no)+'</span></td>'+D.subjects.map(s=>'<td>'+cellP(pct(st.per[s.id].att))+'</td>').join('')+'<td><b>'+cellP(st.attPct)+'</b></td></tr>').join('')+'</tbody></table></div><div class="muted" style="margin-top:8px">'+esc(attLimitsText())+'.</div>';
     } else {
       tbl='<div class="tblwrap rt"><table class="mg rt"><thead><tr><th class="nm">Student</th>'+D.subjects.map(s=>'<th>'+esc(s.code)+'<br><span class="mx">'+(s.submitted?'/ 25':'waiting')+'</span></th>').join('')+'</tr></thead><tbody>'+D.students.map(st=>'<tr><td class="nm"><b>'+esc(st.name)+'</b><br><span class="muted" style="font-size:11px">'+esc(st.reg_no)+'</span></td>'+D.subjects.map(s=>{const f=st.per[s.id].final;return '<td>'+(f===null?'-':'<span class="'+(f<cfg.internal_pass?'failc':'')+'">'+f.toFixed(2)+'</span>')+'</td>';}).join('')+'</tr>').join('')+'</tbody></table></div><div class="muted" style="margin-top:8px">Internal total out of 25. A subject shows numbers only after staff submit it.</div>';
     }
@@ -1068,8 +1083,8 @@ async function pageSCollege(){
     const ss=sub.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('');
     const staff=college.staff.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('');
     let html=hd('College Records','Timetable, day order, staff and syllabus');
-    html+='<div class="card"><h3>Timetable period</h3>'+selectF('tc','Class',c)+selectF('weekday','Day order',Array.from({length:6},(_,i)=>'<option value="'+(i+1)+'">Day '+(i+1)+'</option>').join(''))+field('hour','Hour 1-10','number','min="1" max="10" value="1"')+selectF('ts','Subject',ss)+'<button class="btn" id="saveperiod">Save period</button></div>';
-    html+='<div class="card"><h3>Date day order</h3>'+selectF('dc','Class',c)+field('dd','Date','date')+field('do','Day order 1-6','number','min="1" max="6" value="1"')+'<button class="btn" id="saveday">Save day order</button></div>';
+    html+='<div class="card"><h3>Timetable period</h3>'+selectF('tc','Class',c)+selectF('weekday','Day order',Array.from({length:dayCount()},(_,i)=>'<option value="'+(i+1)+'">Day '+(i+1)+'</option>').join(''))+field('hour','Hour 1-'+periodCount(),'number','min="1" max="'+periodCount()+'" value="1"')+selectF('ts','Subject',ss)+'<button class="btn" id="saveperiod">Save period</button></div>';
+    html+='<div class="card"><h3>Date day order</h3>'+selectF('dc','Class',c)+field('dd','Date','date')+field('do','Day order 1-'+dayCount(),'number','min="1" max="'+dayCount()+'" value="1"')+'<button class="btn" id="saveday">Save day order</button></div>';
     html+='<div class="card"><h3>My staff profile</h3>'+field('stitle','Designation','text','placeholder="Assistant Professor"')+field('photo','Staff photo HTTPS URL','url','placeholder="https://..."')+'<button class="btn" id="savestaff">Save my staff profile</button></div>';
     html+='<div class="card"><h3>Subject and syllabus</h3>'+selectF('ss','Subject',ss)+selectF('teach','Staff','<option value="">Not assigned</option>'+staff)+'<label for="syllabus">Syllabus</label><textarea id="syllabus" rows="5"></textarea><button class="btn" id="savesubject">Save subject details</button><label for="syllabusfile">Syllabus file (PDF/image, max 900 KB)</label><input id="syllabusfile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp"><button class="btn ghost" id="uploadsyllabus">Upload syllabus file</button></div>';
     html+='<div class="card"><h3>College calendar</h3>'+selectF('cc','Class',c)+field('cd','Date','date')+field('ct','Event title')+field('cdesc','Details')+'<button class="btn" id="saveevent">Add event</button><label for="calendarfile">Calendar file (PDF/image, max 900 KB)</label><input id="calendarfile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp"><button class="btn ghost" id="uploadcalendar">Upload calendar</button></div>';
@@ -1340,7 +1355,7 @@ async function pageAnalytics(){
     const d=await api('student/internal'),c=d.settings;
     let html=hd('My Analytics','Weak areas and pass prediction');
     const risk=d.subjects.filter(s=>s.internal!==null&&s.internal<c.internal_pass);
-    const attLow=d.subjects.filter(s=>s.attendance&&s.attendance.total&&s.attendance.present/s.attendance.total*100<75);
+    const attLow=d.subjects.filter(s=>s.attendance&&s.attendance.total&&Boolean(attRule(s.attendance.present/s.attendance.total*100)));
     html+='<div class="card"><div class="stat3"><div><b>'+d.subjects.length+'</b><span>SUBJECTS</span></div><div><b style="color:var(--bad)">'+risk.length+'</b><span>LOW INTERNAL</span></div><div><b style="color:var(--warn)">'+attLow.length+'</b><span>LOW ATTEND</span></div></div></div>';
     html+='<div class="card"><h3>Pass prediction &middot; subject-wise</h3><table class="rtable"><thead><tr><th>Subject</th><th>Int /25</th><th>Need /75</th><th>Status</th></tr></thead><tbody>'+d.subjects.map(s=>{
       const att=s.attendance&&s.attendance.total?Math.round(s.attendance.present/s.attendance.total*1000)/10:null;
@@ -1349,7 +1364,7 @@ async function pageAnalytics(){
       else{ const n=Math.max(c.external_pass,Math.ceil(50-s.internal)); need=n; chip=s.internal<c.internal_pass?'<span class="pill bad">At risk</span>':n<=60?'<span class="pill ok">On track</span>':'<span class="pill warn">Tough</span>'; }
       return '<tr><td><b>'+esc(s.name)+'</b>'+(att!==null?'<br><span class="muted" style="font-size:10px">Att '+att+'%</span>':'')+'</td><td>'+(s.internal===null?'--':s.internal.toFixed(1))+'</td><td>'+need+'</td><td>'+chip+'</td></tr>';
     }).join('')+'</tbody></table></div>';
-    if(risk.length||attLow.length)html+='<div class="card" style="border:1.5px solid var(--warn)"><b style="color:var(--warn)">Focus areas</b>'+risk.map(s=>'<div class="muted" style="margin-top:4px">&#8226; '+esc(s.name)+': internal '+s.internal.toFixed(1)+'/25 is below the '+c.internal_pass+' pass mark.</div>').join('')+attLow.map(s=>'<div class="muted" style="margin-top:4px">&#8226; '+esc(s.name)+': attendance below 75%.</div>').join('')+'</div>';
+    if(risk.length||attLow.length)html+='<div class="card" style="border:1.5px solid var(--warn)"><b style="color:var(--warn)">Focus areas</b>'+risk.map(s=>'<div class="muted" style="margin-top:4px">&#8226; '+esc(s.name)+': internal '+s.internal.toFixed(1)+'/25 is below the '+c.internal_pass+' pass mark.</div>').join('')+attLow.map(s=>'<div class="muted" style="margin-top:4px">&#8226; '+esc(s.name)+': attendance flagged '+esc(attRule(s.attendance.present/s.attendance.total*100))+'.</div>').join('')+'</div>';
     html+='<div class="card muted">"Need" is the external score (out of 75) required to reach 50/100 total, never below the external pass mark of '+c.external_pass+'.</div>';
     $app.innerHTML=html+bnavFor('');
   }catch(e){ $app.innerHTML=hd('My Analytics')+errPage(e)+bnavFor(''); }
@@ -1492,11 +1507,11 @@ async function pagePHome(){
     const d=await api('parent/home');
     let html=hd('Parent View',d.student?esc(d.student.name)+' · '+esc(d.student.reg_no):'');
     html+='<div class="card"><div class="bigatt">'+ringSVG(d.overall.pct)+'<div><b style="font-size:15px">Attendance</b><div class="muted">Present '+d.overall.present+' of '+d.overall.total+' hrs</div></div></div></div>';
-    html+='<div class="card"><h3>Subject-wise attendance</h3>'+d.attendance.map(a=>{const pct=a.total?Math.round(a.present/a.total*1000)/10:null;return '<div class="drow"><span>'+esc(a.subject)+'</span><b style="color:'+(pct===null?'var(--muted)':pct>=75?'var(--ok)':'var(--bad)')+'">'+(pct===null?'--':pct+'%')+'</b></div>';}).join('')+'</div>';
+    html+='<div class="card"><h3>Subject-wise attendance</h3>'+d.attendance.map(a=>{const pct=a.total?Math.round(a.present/a.total*1000)/10:null;return '<div class="drow"><span>'+esc(a.subject)+'</span><b style="color:'+attColor(pct)+'">'+(pct===null?'--':pct+'%')+'</b></div>';}).join('')+'</div>';
     html+='<div class="card"><h3>Marks</h3><table class="rtable"><thead><tr><th>Subject</th><th>Int /25</th><th>Ext /75</th><th>Result</th></tr></thead><tbody>'+d.subjects.map(x=>'<tr><td><b>'+esc(x.name)+'</b></td><td>'+(x.internal===null?'--':x.internal.toFixed(1))+'</td><td>'+(x.external===null?'--':x.external)+'</td><td>'+(x.pass===null?'Pending':x.pass?'Pass':'Fail')+'</td></tr>').join('')+'</tbody></table></div>';
     html+='<button class="btn ghost" style="color:var(--bad);margin:12px 14px;width:calc(100% - 28px)" data-logout="1">Logout</button>';
-    $app.innerHTML=html;
-  }catch(e){ $app.innerHTML=hd('Parent View')+errPage(e); }
+    $app.innerHTML=html+bnavFor('p/home');
+  }catch(e){ $app.innerHTML=hd('Parent View')+errPage(e)+bnavFor('p/home'); }
 }
 
 /* ================= wave 2+3 staff pages ================= */
@@ -1650,12 +1665,24 @@ async function pageSSeating(){
 
 function route(){
   RENDER_EPOCH++;
+  window.scrollTo(0,0);
   $app.classList.remove('wide');
   if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
   closeDrawer();closeSheet();
   const h=(location.hash||'#/login').slice(2);
   if(!TOKEN||!USER){ if(h!=='login'){location.hash='#/login';return;} return pageLogin(); }
   if(h==='login'){ location.hash=homeHash(); return; }
+  if(Date.now()-ATT_LIMITS_AT>60000){
+    loading();
+    if(!ATT_LIMITS_LOADING){ATT_LIMITS_LOADING=true;api('attendance/limits').then(d=>{ATT_LIMITS=d;}).catch(()=>{ATT_LIMITS={unavailable:true};}).finally(()=>{ATT_LIMITS_AT=Date.now();ATT_LIMITS_LOADING=false;route();});}
+    return;
+  }
+  // Parent access is read-only. Guard before generic menus and staff routes.
+  if(USER.role==='parent'){
+    if(h==='profile')return profileDetails();
+    if(h==='p/home')return pagePHome();
+    location.hash='#/p/home'; return;
+  }
   /* back-compat: old staff routes */
   const legacy={'a/home':'s/home','a/mark':'s/mark','a/marks':'s/marks','a/manage':'s/manage','a/college':'s/college','a/library':'s/library','a/semester':'s/semester','a/fees':'s/fees','a/config':'a/logic','attendance':'att','marks':'result','schedule':'timetable','staff':'faculty','internal':'result'};
   if(legacy[h]){ location.hash='#/'+legacy[h]; return; }

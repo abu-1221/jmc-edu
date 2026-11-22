@@ -795,6 +795,11 @@ module.exports = async (req, res) => {
       return json(res, 200, { timetable: rows });
     }
 
+    if (route === 'attendance/limits' && req.method === 'GET') {
+      const s = await getSettings(sql, ['attendance_continuation_below', 'attendance_redo_below']);
+      return json(res, 200, { continuation_below: s.attendance_continuation_below ? Number(s.attendance_continuation_below) : null, redo_below: s.attendance_redo_below ? Number(s.attendance_redo_below) : null });
+    }
+
     /* ================= PARENT (read-only) ================= */
     if (me.role === 'parent') {
       if (route === 'parent/home' && req.method === 'GET') {
