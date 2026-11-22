@@ -31,7 +31,7 @@ try { Object.assign(BRAND, JSON.parse(localStorage.getItem('et_brand') || '{}'))
 const brandFull = () => (BRAND.college_name + (BRAND.college_tagline ? ' ' + BRAND.college_tagline : '') + (BRAND.college_place ? ', ' + BRAND.college_place : ''));
 const brandShort = () => (BRAND.college_name + (BRAND.college_place ? ', ' + BRAND.college_place : ''));
 function applyBrand() {
-  document.title = BRAND.app_name;
+  document.title = BRAND.app_name + ' - ' + BRAND.college_name + ' | Attendance & Marks App';
   const sn = document.querySelector('#splash .sname'); if (sn) sn.textContent = BRAND.app_name;
   const sc = document.querySelector('#splash .scol'); if (sc) sc.textContent = brandShort();
   const lh = document.querySelector('.loginhero h1'); if (lh) lh.textContent = BRAND.app_name;
@@ -66,7 +66,7 @@ async function api(path, opts = {}) {
   return data;
 }
 function logout(silent){
-  TOKEN=''; USER=null; ATT_LIMITS={}; ATT_LIMITS_AT=0;
+  TOKEN=''; USER=null; ATT_LIMITS={}; ATT_LIMITS_AT=0; drawerProfile=null; $drawer.innerHTML=''; $sheet.innerHTML='';
   localStorage.removeItem('et_token'); localStorage.removeItem('et_user');
   closeDrawer(); closeSheet();
   if(!silent) location.hash='#/login'; else route();
@@ -1530,7 +1530,7 @@ async function pageSQR(){
   try{
     const classes=await ensureClasses();
     let html=hd('QR Attendance','Students mark with this code',{back:true});
-    html+='<div class="card">'+selectF('qcls','Class',classes.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join(''))+selectF('qhour','Hour',Array.from({length:8},(_,i)=>'<option value="'+(i+1)+'">Hour '+(i+1)+'</option>').join(''))+'<button class="btn" id="qrgen">Generate code</button><div id="qrmsg"></div></div><div id="qrshow"></div>';
+    html+='<div class="card">'+selectF('qcls','Class',classes.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join(''))+selectF('qhour','Hour',Array.from({length:periodCount()},(_,i)=>'<option value="'+(i+1)+'">Hour '+(i+1)+'</option>').join(''))+'<button class="btn" id="qrgen">Generate code</button><div id="qrmsg"></div></div><div id="qrshow"></div>';
     $app.innerHTML=html+bnavFor('');
     document.getElementById('qrgen').onclick=async()=>{
       const msg=document.getElementById('qrmsg'),show=document.getElementById('qrshow');msg.innerHTML='';show.innerHTML='';
@@ -1782,13 +1782,14 @@ async function pageSAllot() {
   } catch (e) { $app.innerHTML = hd('Staff Allotment') + errPage(e) + bnavFor(''); }
 }
 
-let cfgCls = 0, cfgSub = 0, cfgRows = null;
+let cfgCls = 0, cfgSub = 0, cfgRows = null, cfgRender = 0;
 async function pageSMarkCfg() {
+  const ep=RENDER_EPOCH, run=++cfgRender, alive=()=>ep===RENDER_EPOCH && run===cfgRender;
   loading();
   try {
-    const classes = await ensureClasses();
+    const classes = await ensureClasses(); if(!alive())return;
     if (!cfgCls && classes.length) cfgCls = classes[0].id;
-    const subs = await api('admin/subjects?class_id=' + cfgCls);
+    const subs = await api('admin/subjects?class_id=' + cfgCls); if(!alive())return;
     if (!subs.subjects.some(s => s.id === cfgSub)) cfgSub = subs.subjects.length ? subs.subjects[0].id : 0;
     let html = hd('Marks Setup', 'Fixed total, components and conversion - per subject');
     html += '<div class="card" style="padding:10px 12px"><label style="margin-top:0">Class</label><select id="cfc" style="margin:0">' + classes.map(c => '<option value="' + c.id + '"' + (c.id === cfgCls ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>' +
@@ -1798,10 +1799,10 @@ async function pageSMarkCfg() {
     document.getElementById('cfs').onchange = e => { cfgSub = parseInt(e.target.value); cfgRows = null; pageSMarkCfg(); };
     const body = document.getElementById('cfgbody');
     if (!cfgSub) { body.innerHTML = '<div class="card"><div class="empty">Add a subject first in Students &amp; Subjects.</div></div>'; return; }
-    const d = await api('admin/subject-mark-config?subject_id=' + cfgSub);
+    const d = await api('admin/subject-mark-config?subject_id=' + cfgSub); if(!alive() || !body.isConnected)return;
     if (!cfgRows) { const src = d.config || d.sample; cfgRows = { total: src.total !== undefined ? src.total : src.internal_total, convert_to: src.convert_to || null, components: src.components.map(c => ({ id: c.id || '', name: c.name, max: c.max, entry_max: c.entry_max || '', type: c.type || 'manual' })) }; }
     renderCfg(body, d);
-  } catch (e) { $app.innerHTML = hd('Marks Setup') + errPage(e) + bnavFor(''); }
+  } catch (e) { if(!alive())return; $app.innerHTML = hd('Marks Setup') + errPage(e) + bnavFor(''); }
 }
 function cfgBalance() { const r = cfgRows; return Math.round(((Number(r.total) || 0) - r.components.reduce((a, c) => a + (Number(c.max) || 0), 0)) * 100) / 100; }
 function renderCfg(body, d) {
