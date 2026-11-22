@@ -69,7 +69,8 @@ function logout(silent){
   TOKEN=''; USER=null; ATT_LIMITS={}; ATT_LIMITS_AT=0; drawerProfile=null; $drawer.innerHTML=''; $sheet.innerHTML='';
   localStorage.removeItem('et_token'); localStorage.removeItem('et_user');
   closeDrawer(); closeSheet();
-  if(!silent) location.hash='#/login'; else route();
+  // A fresh document also clears role-scoped form selections and API caches.
+  location.hash='#/login'; location.reload();
 }
 const RANK={student:0,staff:1,incharge:2,admin:3,superadmin:4};
 const rank=()=>USER?(RANK[USER.role]!=null?RANK[USER.role]:0):0;
